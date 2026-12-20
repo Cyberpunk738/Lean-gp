@@ -17,12 +17,12 @@ export function createRenderer(canvas){
    const t=new DynamicTexture(name,{width:256,height:256},scene,true);const ctx=t.getContext(),pixels=ctx.createImageData(256,256);let seed=719;
    const rgb=base.match(/\w\w/g).map(x=>parseInt(x,16));
    for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const noise=(seed/4294967296-.5)*variance;for(let k=0;k<3;k++)pixels.data[i+k]=clamp(rgb[k]+noise,0,255);pixels.data[i+3]=255}
-   ctx.putImageData(pixels,0,0);t.update();return t
+   ctx.putImageData(pixels,0,0);t.wrapU=1;t.wrapV=1;t.update();return t
  }
  asphalt.diffuseColor=Color3.White();asphalt.diffuseTexture=grain('asphalt grain','55595a',32);
  gravel.diffuseColor=Color3.White();gravel.diffuseTexture=grain('runoff grain','81796b',55);
  grass.diffuseTexture=grain('grass detail','abb59a',40);grass.diffuseTexture.uScale=500;grass.diffuseTexture.vScale=500;
- const terrain=MeshBuilder.CreateGround('terrain',{width:3000,height:3000},scene);terrain.position.y=-.04;terrain.material=grass;terrain.receiveShadows=true;
+ const terrain=MeshBuilder.CreateGround('terrain',{width:3000,height:3000},scene);terrain.position.y=-.15;terrain.material=grass;terrain.receiveShadows=true;
  const root=new TransformNode('motorcycle position',scene);const roll=new TransformNode('lean pivot',scene);roll.parent=root;
  function box(name,w,h,d,x,y,z,m,parent=roll){const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
  function sphere(name,sx,sy,sz,x,y,z,m,parent=roll){const o=MeshBuilder.CreateSphere(name,{diameter:1,segments:14},scene);o.scaling.set(sx,sy,sz);o.position.set(x,y,z);o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
@@ -62,17 +62,22 @@ export function createRenderer(canvas){
  rod('upper arm',[side*.14,.39,.19],[side*.26,.15,.30],.063,suit,rider);
  rod('forearm',[side*.26,.15,.30],[side*.31,.02,.65],.052,suit,rider);
  }
- let opponents=[];
+ let opponents=[],quality='balanced';
+ function setQuality(level){quality=level;engine.setHardwareScalingLevel(level==='performance'?1.85:level==='quality'?1:opponents.length?1.4:1);shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance'}
  function setOpponents(entries){
    for(const o of opponents){o.root.dispose(false,false);o.color.dispose()}opponents=[];
-   engine.setHardwareScalingLevel(entries.length?1.4:1);
+   setQuality(quality);
    for(const entry of entries){
-     const clone=root.clone('opponent '+entry.id,null,false);
-     const nodes=clone.getDescendants(false);
+     const clone=new TransformNode('opponent '+entry.id,scene);
+     const bank=new TransformNode('opponent lean '+entry.id,scene);bank.parent=clone;
      const tint=body.clone('livery '+entry.id);tint.diffuseColor=col(entry.color);
-     for(const mesh of clone.getChildMeshes(false)){if(mesh.material===body)mesh.material=tint}
-     const bank=nodes.find(n=>n.name.includes('lean pivot'));
-     const axleNodes=nodes.filter(n=>n.name.includes('axle')&&n.getClassName()==='TransformNode');
+     const axleNodes=[];
+     for(const z of [-.725,.725]){
+       const axle=new TransformNode('opponent axle',scene);axle.parent=bank;axle.position.set(0,.325,z);axleNodes.push(axle);
+       const tire=MeshBuilder.CreateTorus('opponent tire',{diameter:.51,thickness:.14,tessellation:16},scene);tire.rotation.z=Math.PI/2;tire.material=dark;tire.parent=axle;
+     }
+     const shapes=[['bike',.46,.45,1.25,0,.62,0,tint],['front',.40,.42,.54,0,.78,.55,tint],['tail',.33,.25,.57,0,.78,-.52,tint],['rider',.36,.55,.48,0,1.01,-.12,suit],['helmet',.26,.29,.30,0,1.30,.17,helmet]];
+     for(const [name,sx,sy,sz,x,y,z,m] of shapes){const mesh=MeshBuilder.CreateSphere('opponent '+name,{diameter:1,segments:8},scene);mesh.scaling.set(sx,sy,sz);mesh.position.set(x,y,z);mesh.material=m;mesh.parent=bank}
      opponents.push({entry,root:clone,bank,axleNodes,color:tint});
    }
  }
@@ -95,13 +100,13 @@ export function createRenderer(canvas){
  for(const q of [lateralA,lateralB]){pos.push(p.x+dz*q,y,p.z-dx*q);uvs.push(q/4,distance/4)}
  if(i){const j=2*i;idx.push(j-2,j,j-1,j-1,j,j+1)}
  }
- VertexData.ComputeNormals(pos,idx,normals);const data=new VertexData();data.positions=pos;data.indices=idx;data.normals=normals;data.uvs=uvs;const mesh=new Mesh(name,scene);data.applyToMesh(mesh);mesh.material=material;mesh.material.backFaceCulling=false;mesh.receiveShadows=true;trackMeshes.push(mesh);
+ for(let i=0;i<pos.length;i+=3)normals.push(0,1,0);const data=new VertexData();data.positions=pos;data.indices=idx;data.normals=normals;data.uvs=uvs;const mesh=new Mesh(name,scene);data.applyToMesh(mesh);mesh.material=material;mesh.material.backFaceCulling=false;mesh.receiveShadows=true;trackMeshes.push(mesh);
  }
  function marker(x,z,w,d,m,y=.012){const b=MeshBuilder.CreateBox('track marker',{width:w,height:.018,depth:d},scene);b.position.set(x,y,z);b.material=m;trackMeshes.push(b);return b}
  function setCourse(course){
  trackMeshes.forEach(m=>m.dispose());trackMeshes=[];
  const half=course.width/2;
- ribbon(course,-half-5,half+5,-.016,gravel,'gravel shoulder');
+ ribbon(course,-half-5,half+5,-.065,gravel,'gravel shoulder');
  ribbon(course,-half,half,0,asphalt,'surface');
  for(const side of [-1,1])ribbon(course,side*half-.11,side*half+.11,.025,white,'boundary paint');
  if(course.id==='straight'){
@@ -137,5 +142,5 @@ export function createRenderer(canvas){
  scene.render();
  }
  window.addEventListener('resize',()=>engine.resize());
- return {engine,scene,setCourse,setOpponents,update,toggleCamera(){cameraMode=1-cameraMode;return cameraMode?'ONBOARD':'CHASE'}};
+ return {engine,scene,setCourse,setOpponents,setQuality,update,toggleCamera(){cameraMode=1-cameraMode;return cameraMode?'ONBOARD':'CHASE'}};
 }

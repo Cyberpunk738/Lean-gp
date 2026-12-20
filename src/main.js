@@ -8,15 +8,18 @@ const $=id=>document.getElementById(id);
 const audio=createAudio();$('audio').onclick=()=>{$('audio').textContent=audio.toggle()?'SOUND ON':'SOUND OFF'};
 const render=createRenderer($('scene')),stepper=new FixedStepper(), keys=new Set();
 let course=createCourse('straight'),bike=createBike(course.spawn),running=false,auto=true,shift=0,zero=null,stop=null,brakeStart=null,launchStart=null,brakingTest=false,clock=performance.now();
-let lastSpeed=0,lastHud=0,race=null,mode='practice',bestRecorded=null;
+let lastSpeed=0,lastHud=0,race=null,mode='practice',bestRecorded=null,sessionStarted=false;
+try{const pref=localStorage.getItem('lean-quality');if(['performance','balanced','quality'].includes(pref))$('quality').value=pref}catch{}
+render.setQuality($('quality').value);$('quality').onchange=()=>{render.setQuality($('quality').value);try{localStorage.setItem('lean-quality',$('quality').value)}catch{}};
 function formatTime(seconds){if(seconds===null||!Number.isFinite(seconds))return '—';const m=Math.floor(seconds/60),s=(seconds%60).toFixed(3).padStart(6,'0');return m+':'+s}
 function getRecord(){try{const n=Number(localStorage.getItem('lean-best-'+course.id));return n>0?n:null}catch{return null}}
 function reset(){if(race&&race.phase==='racing'){resetEntrant(race,race.player);keys.clear();shift=0;return}if(race){bike=race.player.bike;return}bike=createBike(course.spawn);stepper.acc=0;keys.clear();shift=0;zero=stop=brakeStart=launchStart=null;brakingTest=false;lastSpeed=0;render.update(bike,0,true);hud()}
 function setCourse(id){race=null;render.setOpponents([]);course=createCourse(id);render.setCourse(course);$('courseName').textContent=course.name;$('courseDescription').textContent=course.description;reset()}
-function menu(){running=false;keys.clear();$('results').classList.add('hidden');$('countdown').hidden=true;$('start').classList.remove('hidden')}
+function menu(){running=false;keys.clear();$('resume').hidden=!sessionStarted||race?.phase==='finished';$('results').classList.add('hidden');$('countdown').hidden=true;$('start').classList.remove('hidden')}
 $('mode').onchange=()=>{const isRace=$('mode').value==='race';const isPractice=$('mode').value==='practice';$('difficulty').hidden=$('difficultyLabel').hidden=!isRace;for(const opt of $('layout').options)opt.disabled=!isPractice&&opt.value==='straight';if(!isPractice&&$('layout').value==='straight')$('layout').value='oval'};
 $('resultsMenu').onclick=menu;
-$('begin').onclick=()=>{audio.start();mode=$('mode').value;setCourse($('layout').value);if(mode!=='practice'){race=createRace(course,{mode,laps:3,difficulty:$('difficulty').value});bike=race.player.bike;bestRecorded=getRecord();render.setOpponents(race.entrants.slice(1));render.update(bike,0,true)}$('raceHud').hidden=!race;$('start').classList.add('hidden');$('results').classList.add('hidden');running=true;hud();$('scene').focus()};
+$('resume').onclick=()=>{running=true;keys.clear();$('start').classList.add('hidden');$('scene').focus()};
+$('begin').onclick=()=>{audio.start();mode=$('mode').value;setCourse($('layout').value);if(mode!=='practice'){race=createRace(course,{mode,laps:3,difficulty:$('difficulty').value});bike=race.player.bike;bestRecorded=getRecord();render.setOpponents(race.entrants.slice(1));render.update(bike,0,true)}$('raceHud').hidden=!race;$('start').classList.add('hidden');$('results').classList.add('hidden');running=true;sessionStarted=true;hud();$('scene').focus()};
 $('menu').onclick=menu;$('reset').onclick=reset;$('auto').onclick=()=>{auto=!auto;$('auto').textContent=auto?'AUTO':'MANUAL';$('trans').textContent=auto?'AUTO':'MANUAL'};
 $('camera').onclick=()=>{const mode=render.toggleCamera();$('camera').textContent=mode;render.update(bike,0,true)};
 const handled=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyE','KeyC','KeyR','Escape']);

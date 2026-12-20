@@ -1,4 +1,4 @@
-# LEAN GP — Race Weekend v0.2
+# LEAN GP — Race Weekend v0.2.1
 
 Second development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. No external game assets are included; the visual model is a deliberately simple diagnostic proxy. The project is independent of MotoGP and its licensed games.
 
@@ -33,7 +33,7 @@ W or Up: throttle. S or Down: front brake. A/D or Left/Right: lean. Space: rear 
 - Practice, time trial with local record, and quick race with seven AI riders, three difficulty levels, countdown, lap checkpoints, race standings, penalties and finish results.
 - Approximate soft collision response; optional synthesized RPM-driven engine and wind audio. Diagnostic asphalt, grass and gravel textures and painted kerbs.
 - Live speed, RPM, gear, lean, longitudinal/lateral G, grip demand, front load, distance and acceleration/braking times. 0–100 time measures from the first throttle input after a reset. 100–0 measurement starts when braking crosses 100 km/h and ends at a near stop.
-- Pause on lost focus; reset and course selection.
+- Pause on lost focus with resume; reset and course selection. Render quality selector with local persistence, audio mute, simplified opponent geometry.
 - Physics tests include a 15-minute simulated input stress test, not a real-time browser endurance run.
 
 ## Architectural boundaries
