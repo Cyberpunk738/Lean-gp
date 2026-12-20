@@ -1,6 +1,6 @@
-# LEAN GP — Proving Ground v0.1
+# LEAN GP — Race Weekend v0.2
 
-First development milestone for an original fictional desktop-browser motorcycle simcade. This is a physics laboratory, not a complete racing game. No external game assets are included; the visual model is a deliberately simple diagnostic proxy. The project is independent of MotoGP and its licensed games.
+Second development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. No external game assets are included; the visual model is a deliberately simple diagnostic proxy. The project is independent of MotoGP and its licensed games.
 
 ## Run the playable build
 The Git repository contains source code. Install dependencies and build it first (the downloadable V0.1 ZIP already includes this build). From the project folder run:
@@ -29,7 +29,9 @@ W or Up: throttle. S or Down: front brake. A/D or Left/Right: lean. Space: rear 
 ## Systems
 - Modular fixed-step 120 Hz SI-unit physics: engine torque curve, automatic and manual transmission, aerodynamic drag, rolling resistance, speed-sensitive lean and curvature, combined traction ellipse, surface-dependent traction, approximate weight transfer.
 - Babylon.js WebGL rendering, shadows, chase and onboard view, visual wheel spin, rudimentary rider shift.
-- Three original test layouts: acceleration strip, handling oval, skidpad.
+- Four original layouts: acceleration strip, handling oval, skidpad, and the 2.28 km Alder Park Circuit.
+- Practice, time trial with local record, and quick race with seven AI riders, three difficulty levels, countdown, lap checkpoints, race standings, penalties and finish results.
+- Approximate soft collision response; optional synthesized RPM-driven engine and wind audio. Diagnostic asphalt, grass and gravel textures and painted kerbs.
 - Live speed, RPM, gear, lean, longitudinal/lateral G, grip demand, front load, distance and acceleration/braking times. 0–100 time measures from the first throttle input after a reset. 100–0 measurement starts when braking crosses 100 km/h and ends at a near stop.
 - Pause on lost focus; reset and course selection.
 - Physics tests include a 15-minute simulated input stress test, not a real-time browser endurance run.
@@ -41,8 +43,13 @@ W or Up: throttle. S or Down: front brake. A/D or Left/Right: lean. Space: rear 
 - `src/main.js`: input, fixed step, HUD and session state.
 - `tests/physics.test.js`: numerical regression tests.
 
+## Milestone status
+- V0.1: tested physics laboratory.
+- V0.2: quick race, lap tracking, AI, circuit, basic audio and UI.
+- Pending: licensed production models and rig, recorded V4-like sound, PBR textures, multi-body suspension/crash solver, detailed scenery, replay and championship, real GPU/gamepad performance testing.
+
 ## Model limitations
-This is a planar assisted controller: no true countersteering dynamics, independent tyre slip angles, suspension simulation, collisions/crashes, wheelies, elevation, physical engine audio, AI, timing gates, or actual skeletal animation. Traction saturation clamps acceleration rather than simulating a full slide. Load transfer is an estimate. The scene uses WebGL via Babylon.js, not Havok; evaluate Havok for contact and collision in the next milestone. No AAA visual quality is claimed. The engine and model parameters are provisional tuning decisions.
+This is a planar assisted controller: no true countersteering dynamics, independent tyre slip angles, suspension simulation, rigid-body collisions/crashes, wheelies, elevation, recorded engine audio or actual skeletal animation. Traction saturation clamps acceleration rather than simulating a full slide. Load transfer is an estimate. The scene uses WebGL via Babylon.js, not Havok; evaluate Havok for contact and collision in the next milestone. No AAA visual quality is claimed. The engine and model parameters are provisional tuning decisions.
 
 ## Asset acquisition status
-Sketchfab download API required authentication for the target GP bike. No downloaded production meshes are included; no permission to redistribute third-party logos is assumed. See ASSETS.md for the validation queue. No hosting service is configured yet.
+Sketchfab download API required authentication for the target GP bike. The motorcycle download requires authentication; the texture host denied file downloads. No downloaded production meshes are included; no permission to redistribute third-party logos is assumed. See ASSETS.md for the validation queue. No hosting service is configured yet.

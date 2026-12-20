@@ -1,5 +1,6 @@
-import { Engine, Scene, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, MeshBuilder, Mesh, TransformNode, VertexData } from '@babylonjs/core';
+import { Engine, Scene, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, DynamicTexture, MeshBuilder, Mesh, TransformNode, VertexData } from '@babylonjs/core';
 import { clamp, damp } from './physics.js';
+import {makeRoute,routePoint,wrapAngle} from './race.js';
 
 const col=hex=>Color3.FromHexString(hex);
 export function createRenderer(canvas){
@@ -11,6 +12,16 @@ export function createRenderer(canvas){
  const shadows=new ShadowGenerator(1024,sun);shadows.usePercentageCloserFiltering=true;shadows.bias=.001;
  const mat=(name,hex,shine=.05)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=col(hex);m.specularColor=new Color3(shine,shine,shine);return m};
  const asphalt=mat('test asphalt','#555b5c'), grass=mat('terrain','#4b5942'),gravel=mat('runoff','#81796b'),white=mat('paint','#eae9dc'),dark=mat('rubber','#202326'),metal=mat('machined alloy','#808c93',.4),body=mat('P1000 proxy','#ad262b',.36),visor=mat('visor','#283c48',.7),suit=mat('suit','#293030'),helmet=mat('helmet','#eaece5',.3),red=mat('marker red','#b84b37');
+ // Original tileable diagnostic materials. Replaced by validated PBR maps in production.
+ function grain(name,base,variance){
+   const t=new DynamicTexture(name,{width:256,height:256},scene,true);const ctx=t.getContext(),pixels=ctx.createImageData(256,256);let seed=719;
+   const rgb=base.match(/\w\w/g).map(x=>parseInt(x,16));
+   for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const noise=(seed/4294967296-.5)*variance;for(let k=0;k<3;k++)pixels.data[i+k]=clamp(rgb[k]+noise,0,255);pixels.data[i+3]=255}
+   ctx.putImageData(pixels,0,0);t.update();return t
+ }
+ asphalt.diffuseColor=Color3.White();asphalt.diffuseTexture=grain('asphalt grain','55595a',32);
+ gravel.diffuseColor=Color3.White();gravel.diffuseTexture=grain('runoff grain','81796b',55);
+ grass.diffuseTexture=grain('grass detail','abb59a',40);grass.diffuseTexture.uScale=500;grass.diffuseTexture.vScale=500;
  const terrain=MeshBuilder.CreateGround('terrain',{width:3000,height:3000},scene);terrain.position.y=-.04;terrain.material=grass;terrain.receiveShadows=true;
  const root=new TransformNode('motorcycle position',scene);const roll=new TransformNode('lean pivot',scene);roll.parent=root;
  function box(name,w,h,d,x,y,z,m,parent=roll){const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
@@ -51,16 +62,40 @@ export function createRenderer(canvas){
  rod('upper arm',[side*.14,.39,.19],[side*.26,.15,.30],.063,suit,rider);
  rod('forearm',[side*.26,.15,.30],[side*.31,.02,.65],.052,suit,rider);
  }
+ let opponents=[];
+ function setOpponents(entries){
+   for(const o of opponents){o.root.dispose(false,false);o.color.dispose()}opponents=[];
+   engine.setHardwareScalingLevel(entries.length?1.4:1);
+   for(const entry of entries){
+     const clone=root.clone('opponent '+entry.id,null,false);
+     const nodes=clone.getDescendants(false);
+     const tint=body.clone('livery '+entry.id);tint.diffuseColor=col(entry.color);
+     for(const mesh of clone.getChildMeshes(false)){if(mesh.material===body)mesh.material=tint}
+     const bank=nodes.find(n=>n.name.includes('lean pivot'));
+     const axleNodes=nodes.filter(n=>n.name.includes('axle')&&n.getClassName()==='TransformNode');
+     opponents.push({entry,root:clone,bank,axleNodes,color:tint});
+   }
+ }
+ function updateOpponents(){
+   for(const o of opponents){
+     const b=o.entry.bike;
+     o.root.setEnabled(o.entry.finish===null);
+     o.root.position.set(b.x,.018,b.z);o.root.rotation.y=b.heading;
+     if(o.bank)o.bank.rotation.z=-b.lean;
+     for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;
+   }
+ }
  let trackMeshes=[];
  function ribbon(course,lateralA,lateralB,y,material,name){
- const pos=[],idx=[],normals=[],pts=course.pts;
+ const pos=[],idx=[],normals=[],uvs=[],pts=course.pts;let distance=0;
  for(let i=0;i<pts.length;i++){
  const p=pts[i],a=pts[i===0?(course.closed?pts.length-2:0):i-1],b=pts[i===pts.length-1?(course.closed?1:i):i+1];
  let dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;
- for(const q of [lateralA,lateralB])pos.push(p.x+dz*q,y,p.z-dx*q);
+ if(i)distance+=Math.hypot(p.x-pts[i-1].x,p.z-pts[i-1].z);
+ for(const q of [lateralA,lateralB]){pos.push(p.x+dz*q,y,p.z-dx*q);uvs.push(q/4,distance/4)}
  if(i){const j=2*i;idx.push(j-2,j,j-1,j-1,j,j+1)}
  }
- VertexData.ComputeNormals(pos,idx,normals);const data=new VertexData();data.positions=pos;data.indices=idx;data.normals=normals;const mesh=new Mesh(name,scene);data.applyToMesh(mesh);mesh.material=material;mesh.material.backFaceCulling=false;mesh.receiveShadows=true;trackMeshes.push(mesh);
+ VertexData.ComputeNormals(pos,idx,normals);const data=new VertexData();data.positions=pos;data.indices=idx;data.normals=normals;data.uvs=uvs;const mesh=new Mesh(name,scene);data.applyToMesh(mesh);mesh.material=material;mesh.material.backFaceCulling=false;mesh.receiveShadows=true;trackMeshes.push(mesh);
  }
  function marker(x,z,w,d,m,y=.012){const b=MeshBuilder.CreateBox('track marker',{width:w,height:.018,depth:d},scene);b.position.set(x,y,z);b.material=m;trackMeshes.push(b);return b}
  function setCourse(course){
@@ -74,6 +109,20 @@ export function createRenderer(canvas){
  for(let z=25;z<1050;z+=25)marker(0,z,.10,4,white);
  }else{
  for(let i=0;i<course.pts.length-1;i+=4){const p=course.pts[i],b=course.pts[i+1];const m=marker(p.x,p.z,.12,2.5,white);m.rotation.y=Math.atan2(b.x-p.x,b.z-p.z)}
+ const route=makeRoute(course);
+ for(let i=0;i<16;i++){const p=routePoint(route,0,-half+(i+.5)*course.width/16);const m=marker(p.x,p.z,course.width/16,.9,i%2===0?white:dark,.045);m.rotation.y=p.heading}
+ // At curving portions, lay alternating paint blocks as a kerb reference.
+ if(course.id==='alder'||course.id==='oval'){
+  const blocks=[];
+  for(let s=3;s<route.total-3;s+=2.7){
+   const a=routePoint(route,s-3),b=routePoint(route,s+3),k=wrapAngle(b.heading-a.heading);
+   if(Math.abs(k)<.055)continue;
+   const side=k>0?1:-1,p=routePoint(route,s,side*(half+.50));const m=marker(p.x,p.z,.8,2.65,Math.floor(s/2.7)%2?red:white,.052);m.rotation.y=p.heading;blocks.push(m)
+  }
+  // Merge same-material kerbs into two draw calls.
+  for(const material of [red,white]){const group=blocks.filter(m=>m.material===material);if(group.length){const merged=Mesh.MergeMeshes(group,true,true,undefined,false,true);trackMeshes=trackMeshes.filter(m=>!group.includes(m));if(merged)trackMeshes.push(merged)}}
+ }
+ if(course.id==='oval')for(let i=0;i<8;i++){const row=Math.floor(i/2);const x=(i%2===0?-1:1)*2.6,z=30+row*8;const m=marker(x,z,.9,.15,white,.045);marker(x-.45,z-.75,.10,1.5,white,.045);marker(x+.45,z-.75,.10,1.5,white,.045)}
  }
  }
  let cameraMode=0;
@@ -84,8 +133,9 @@ export function createRenderer(canvas){
  const pos=root.position.add(forward.scale(cameraMode===1?.10:-5.5-s.speed*.009)).add(new Vector3(0,cameraMode===1?1.47:2.65,0));
  const a=instant?1:1-Math.exp(-7*dt);camera.position=Vector3.Lerp(camera.position,pos,a);camera.setTarget(target);camera.fov=damp(camera.fov,.82+clamp(s.speed/95,0,1)*.22,3,dt);
  for(const m of [sun])m.position=root.position.add(new Vector3(20,35,-10));
+ updateOpponents();
  scene.render();
  }
  window.addEventListener('resize',()=>engine.resize());
- return {engine,scene,setCourse,update,toggleCamera(){cameraMode=1-cameraMode;return cameraMode?'ONBOARD':'CHASE'}};
+ return {engine,scene,setCourse,setOpponents,update,toggleCamera(){cameraMode=1-cameraMode;return cameraMode?'ONBOARD':'CHASE'}};
 }

@@ -1,6 +1,6 @@
 # Asset candidate register
 
-The following are public listing candidates from pre-production. No third-party model, texture or audio is distributed in v0.1. Verify actual downloaded files and rights before production use.
+The following are public listing candidates from pre-production. No third-party model, texture or audio is distributed in v0.2. Verify actual downloaded files and rights before production use.
 
 | Asset | Candidate | Published license | State |
 |---|---|---|---|
@@ -15,3 +15,6 @@ The following are public listing candidates from pre-production. No third-party 
 | Engine | https://freesound.org/people/bodhistone/sounds/855305/ | CC0 | R6 inline-four, not V4; sample selection and audition pending |
 
 For each acquired asset record title, author, source link, license version, original file hash, download date and edits. Strip all third-party marks from original fictional team's bodywork. Do not use ripped commercial game assets. CC BY attribution must be retained and changes indicated. Source and optimized exports must maintain provenance.
+
+## v0.2 acquisition check
+The Sketchfab download endpoint returned authentication required. Poly Haven listed the textures but file acquisition returned HTTP 403. No restricted assets are included; the renderer uses explicitly provisional deterministic procedural materials and synthetic audio.
