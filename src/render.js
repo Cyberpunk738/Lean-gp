@@ -1,0 +1,91 @@
+import { Engine, Scene, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, MeshBuilder, Mesh, TransformNode, VertexData } from '@babylonjs/core';
+import { clamp, damp } from './physics.js';
+
+const col=hex=>Color3.FromHexString(hex);
+export function createRenderer(canvas){
+ const engine=new Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true},true);
+ const scene=new Scene(engine);scene.clearColor=new Color4(.66,.76,.82,1);scene.fogMode=Scene.FOGMODE_EXP2;scene.fogDensity=.0013;scene.fogColor=new Color3(.66,.76,.82);
+ const camera=new FreeCamera('chase',new Vector3(0,4,-9),scene);camera.minZ=.15;camera.maxZ=2200;camera.fov=.83;
+ const hemi=new HemisphericLight('sky fill',new Vector3(.25,1,.3),scene);hemi.intensity=.65;hemi.groundColor=col('#69786A');
+ const sun=new DirectionalLight('sun',new Vector3(-.55,-1,.4),scene);sun.intensity=1.0;sun.position=new Vector3(20,35,-10);
+ const shadows=new ShadowGenerator(1024,sun);shadows.usePercentageCloserFiltering=true;shadows.bias=.001;
+ const mat=(name,hex,shine=.05)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=col(hex);m.specularColor=new Color3(shine,shine,shine);return m};
+ const asphalt=mat('test asphalt','#555b5c'), grass=mat('terrain','#4b5942'),gravel=mat('runoff','#81796b'),white=mat('paint','#eae9dc'),dark=mat('rubber','#202326'),metal=mat('machined alloy','#808c93',.4),body=mat('P1000 proxy','#ad262b',.36),visor=mat('visor','#283c48',.7),suit=mat('suit','#293030'),helmet=mat('helmet','#eaece5',.3),red=mat('marker red','#b84b37');
+ const terrain=MeshBuilder.CreateGround('terrain',{width:3000,height:3000},scene);terrain.position.y=-.04;terrain.material=grass;terrain.receiveShadows=true;
+ const root=new TransformNode('motorcycle position',scene);const roll=new TransformNode('lean pivot',scene);roll.parent=root;
+ function box(name,w,h,d,x,y,z,m,parent=roll){const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
+ function sphere(name,sx,sy,sz,x,y,z,m,parent=roll){const o=MeshBuilder.CreateSphere(name,{diameter:1,segments:14},scene);o.scaling.set(sx,sy,sz);o.position.set(x,y,z);o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
+ function rod(name,a,b,r,m,parent=roll){const va=Vector3.FromArray(a),vb=Vector3.FromArray(b),d=vb.subtract(va);const o=MeshBuilder.CreateCylinder(name,{height:d.length(),diameter:r*2,tessellation:10},scene);o.position=va.add(vb).scale(.5);// align cylinder Y axis
+  const up=Vector3.Up(); const unit=d.normalize(); const axis=Vector3.Cross(up,unit); if(axis.length()>1e-6)o.rotate(axis.normalize(),Math.acos(clamp(Vector3.Dot(up,unit),-1,1)));else if(unit.y<0)o.rotation.x=Math.PI;
+  o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
+ const wheels=[];
+ for(const [i,z] of [-.725,.725].entries()){
+ const pivot=new TransformNode('axle '+i,scene);pivot.parent=roll;pivot.position.set(0,.325,z);wheels.push(pivot);
+ const tire=MeshBuilder.CreateTorus('tire '+i,{diameter:.51,thickness:.14,tessellation:32},scene);tire.rotation.z=Math.PI/2;tire.material=dark;tire.parent=pivot;shadows.addShadowCaster(tire);
+ const rim=MeshBuilder.CreateCylinder('rim '+i,{diameter:.44,height:.105,tessellation:24},scene);rim.rotation.z=Math.PI/2;rim.material=metal;rim.parent=pivot;
+ const hub=MeshBuilder.CreateCylinder('hub '+i,{diameter:.13,height:.25,tessellation:16},scene);hub.rotation.z=Math.PI/2;hub.material=dark;hub.parent=pivot;
+ for(let k=0;k<5;k++){const a=k*Math.PI*2/5;rod('spoke',[0,0,0],[0,.195*Math.cos(a),.195*Math.sin(a)],.013,dark,pivot)}
+ }
+ for(const side of [-1,1]){
+ rod('fork',[side*.10,.325,.725],[side*.10,.86,.45],.045,metal);
+ rod('swingarm',[side*.16,.325,-.725],[side*.16,.57,-.04],.048,metal);
+ rod('frame',[side*.17,.56,-.15],[side*.13,.8,.38],.05,metal);
+ }
+ sphere('engine',.45,.49,.58,0,.53,0,dark);
+ sphere('tank',.47,.32,.66,0,.83,.10,body);
+ sphere('front fairing',.49,.46,.57,0,.74,.48,body);
+ sphere('tail',.38,.24,.65,0,.81,-.54,body);
+ box('seat',.30,.08,.34,0,.84,-.30,dark);
+ sphere('windscreen',.30,.22,.30,0,.99,.57,visor);
+ rod('bar',[-.32,.91,.38],[.32,.91,.38],.025,metal);
+ // Diagnostic humanoid proxy, not a production character.
+ const rider=new TransformNode('rider shift',scene);rider.parent=roll;rider.position.set(0,.90,-.27);
+ sphere('hips',.34,.26,.26,0,.07,0,suit,rider);
+ sphere('torso',.35,.48,.28,0,.31,.17,suit,rider).rotation.x=.65;
+ sphere('helmet',.25,.29,.30,0,.55,.36,helmet,rider);
+ sphere('visor',.22,.12,.11,0,.55,.495,visor,rider);
+ for(const side of [-1,1]){
+ rod('upper leg',[side*.12,.06,0],[side*.27,-.22,.16],.085,suit,rider);
+ rod('lower leg',[side*.27,-.22,.16],[side*.16,-.42,-.05],.068,suit,rider);
+ sphere('boot',.13,.13,.26,side*.16,-.42,0,dark,rider);
+ rod('upper arm',[side*.14,.39,.19],[side*.26,.15,.30],.063,suit,rider);
+ rod('forearm',[side*.26,.15,.30],[side*.31,.02,.65],.052,suit,rider);
+ }
+ let trackMeshes=[];
+ function ribbon(course,lateralA,lateralB,y,material,name){
+ const pos=[],idx=[],normals=[],pts=course.pts;
+ for(let i=0;i<pts.length;i++){
+ const p=pts[i],a=pts[i===0?(course.closed?pts.length-2:0):i-1],b=pts[i===pts.length-1?(course.closed?1:i):i+1];
+ let dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;
+ for(const q of [lateralA,lateralB])pos.push(p.x+dz*q,y,p.z-dx*q);
+ if(i){const j=2*i;idx.push(j-2,j,j-1,j-1,j,j+1)}
+ }
+ VertexData.ComputeNormals(pos,idx,normals);const data=new VertexData();data.positions=pos;data.indices=idx;data.normals=normals;const mesh=new Mesh(name,scene);data.applyToMesh(mesh);mesh.material=material;mesh.material.backFaceCulling=false;mesh.receiveShadows=true;trackMeshes.push(mesh);
+ }
+ function marker(x,z,w,d,m,y=.012){const b=MeshBuilder.CreateBox('track marker',{width:w,height:.018,depth:d},scene);b.position.set(x,y,z);b.material=m;trackMeshes.push(b);return b}
+ function setCourse(course){
+ trackMeshes.forEach(m=>m.dispose());trackMeshes=[];
+ const half=course.width/2;
+ ribbon(course,-half-5,half+5,-.016,gravel,'gravel shoulder');
+ ribbon(course,-half,half,0,asphalt,'surface');
+ for(const side of [-1,1])ribbon(course,side*half-.11,side*half+.11,.025,white,'boundary paint');
+ if(course.id==='straight'){
+ for(let z=0;z<=1000;z+=100){marker(0,z,course.width-.5,.18,white);for(const side of [-1,1]){marker(side*(half+1),z,.55,1.4,red,.10)}}
+ for(let z=25;z<1050;z+=25)marker(0,z,.10,4,white);
+ }else{
+ for(let i=0;i<course.pts.length-1;i+=4){const p=course.pts[i],b=course.pts[i+1];const m=marker(p.x,p.z,.12,2.5,white);m.rotation.y=Math.atan2(b.x-p.x,b.z-p.z)}
+ }
+ }
+ let cameraMode=0;
+ function update(s,dt,instant=false){
+ root.position.set(s.x,.018,s.z);root.rotation.y=s.heading;roll.rotation.z=-s.lean;
+ wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
+ const forward=new Vector3(Math.sin(s.heading),0,Math.cos(s.heading));const target=root.position.add(forward.scale(cameraMode===1?12:5)).add(new Vector3(0,cameraMode===1?1.15:1.15,0));
+ const pos=root.position.add(forward.scale(cameraMode===1?.10:-5.5-s.speed*.009)).add(new Vector3(0,cameraMode===1?1.47:2.65,0));
+ const a=instant?1:1-Math.exp(-7*dt);camera.position=Vector3.Lerp(camera.position,pos,a);camera.setTarget(target);camera.fov=damp(camera.fov,.82+clamp(s.speed/95,0,1)*.22,3,dt);
+ for(const m of [sun])m.position=root.position.add(new Vector3(20,35,-10));
+ scene.render();
+ }
+ window.addEventListener('resize',()=>engine.resize());
+ return {engine,scene,setCourse,update,toggleCamera(){cameraMode=1-cameraMode;return cameraMode?'ONBOARD':'CHASE'}};
+}

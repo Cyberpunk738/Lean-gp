@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vite/
+.env
+.env.*
+!.env.example
+__pycache__/
+lean-menu.png
+lean-running.png
+.DS_Store

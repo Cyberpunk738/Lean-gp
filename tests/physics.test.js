@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createBike, stepBike, FixedStepper, C } from '../src/physics.js';
+import {createCourse, surfaceAt, nearest} from '../src/course.js';
+const dt=1/120,run=(s,i,seconds,surface='asphalt')=>{for(let n=0;n<Math.round(seconds/dt);n++)stepBike(s,i,dt,surface);return s};
+test('standstill is stable',()=>{const b=run(createBike(),{},3);assert.equal(b.speed,0);assert.equal(b.x,0);assert.equal(b.z,0)});
+test('0–100 target and automatic shifting',()=>{const b=createBike();while(b.speed<100/3.6&&b.elapsed<10)stepBike(b,{throttle:1},dt);console.log('0–100:',b.elapsed.toFixed(3),'s');assert.ok(b.elapsed>2.7&&b.elapsed<3.6);run(b,{throttle:1},40);console.log('terminal sample:',(b.speed*3.6).toFixed(1),'km/h, gear',b.gear);assert.ok(b.gear>=5);assert.ok(b.speed*3.6>300&&b.speed*3.6<380)});
+test('100–0 braking with progressive input',()=>{const b=createBike();b.speed=100/3.6;while(b.speed>.1&&b.elapsed<10)stepBike(b,{brake:1},dt);console.log('100–0:',b.distance.toFixed(2),'m');assert.ok(b.distance>35&&b.distance<45)});
+test('fixed step independent of render frequency',()=>{const results=[30,60,120].map(hz=>{const b=createBike(),f=new FixedStepper();for(let i=0;i<hz*10;i++)f.advance(1/hz,d=>stepBike(b,{throttle:1,steer:.25},d));return b});for(const b of results.slice(1)){assert.ok(Math.abs(b.speed-results[0].speed)<1e-8);assert.ok(Math.abs(b.x-results[0].x)<1e-8)}});
+test('steering yields signed lean and heading change',()=>{const b=createBike();b.speed=30;run(b,{steer:.65},1);assert.ok(b.x>0&&b.heading>0&&b.lean>0);assert.ok(b.lean<C.maxLean)});
+test('combined demand and reduced grip on gravel',()=>{const a=createBike(),b=createBike();a.speed=b.speed=45;a.lean=b.lean=.75;a.steer=b.steer=.8;run(a,{steer:.8,brake:1},.5);run(b,{steer:.8,brake:1},.5,'gravel');assert.ok(b.grip>a.grip&&b.slip>a.slip);assert.ok(Math.abs(b.latAccel)<Math.abs(a.latAccel))});
+test('manual shift stays within bounds',()=>{const b=createBike();run(b,{automatic:false,shift:-1},1);assert.equal(b.gear,1);run(b,{automatic:false,shift:1},2);assert.equal(b.gear,6)});
+test('course surface queries',()=>{const c=createCourse('straight');assert.equal(surfaceAt(c,0,100),'asphalt');assert.equal(surfaceAt(c,9,100),'gravel');assert.equal(surfaceAt(c,20,100),'grass');assert.equal(nearest(c,2,200).distance,2);const s=createCourse('skid');assert.equal(surfaceAt(s,0,0),'asphalt')});
+test('15 min deterministic variable input remains finite',()=>{const b=createBike();for(let i=0;i<120*900;i++){const t=i*dt;stepBike(b,{throttle:.5+.5*Math.sin(t*.2),brake:Math.max(0,Math.sin(t*.9)*.5),steer:Math.sin(t*.4)},dt,i%500<80?'grass':'asphalt');assert.ok(Number.isFinite(b.x)&&Number.isFinite(b.z)&&Number.isFinite(b.speed)&&b.speed>=0)}});
