@@ -41,3 +41,12 @@ Original generated geometry, textures and shader sky (no additional third-party 
 ## v0.6 sound
 - **Sportsbike Flyby**, by [richwise](https://freesound.org/people/richwise/), [source page](https://freesound.org/people/richwise/sounds/361403/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Public HQ MP3 preview acquired from the official page on 2026-12-21. Source preview SHA-256: `fe0a9c7b6286119598505e9dfeb86f7f22077135ca27c0417e15212bd4af4f0e`. Trimmed 3.6–9.4s, faded, converted to 44.1 kHz stereo Ogg Vorbis. Export SHA-256: `0ccc3814180459b33b3a7e8ef73842be23cb731b78a3dcc6e17a752b4eca6e3f`. Used as an occasional spatial race pass-by accent, not a continuous player loop.
 - Player and nearby opponent engine voices use original procedural uneven-firing engine synthesis. No measured V4 engine bank or authentic engine-specific timbre is claimed. Wind, granular road and tyre scrub are generated signals.
+
+## v0.9 scanned circuit assets
+Official 1K JPG diffuse, GL normal and packed ambient-occlusion/roughness/metallic maps acquired from Poly Haven's direct download links on 2026-12-21:
+- [Asphalt Floor](https://polyhaven.com/a/asphalt_floor) by eye-candy.xyz, CC0.
+- [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) by Dario Barresi, CC0.
+- [Leafy Grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni, CC0.
+
+The maps were resized and converted to WebP for browser bandwidth (asphalt diffuse 1024, asphalt normal 768, other maps 512 pixels). The nine maps total under 1 MB. Source URLs and original/export SHA-256 hashes are recorded in public/assets/materials/manifest.json. PBR shading uses the three maps in balanced/quality mode; performance mode uses the scanned colour maps with simpler materials. The original procedural textures remain load fallbacks.
+- [Hochsal Field](https://polyhaven.com/a/hochsal_field) by Adrian Kubasa, CC0. Official 1K HDR acquired from Poly Haven, prefiltered to a 128-pixel Babylon environment cubemap using the development-only tools/bake-environment.html utility. The HDR source is not bundled; the compact .env file is used for lighting/reflections in balanced/quality mode. To reproduce, place the original HDR at public/assets/materials/_source.hdr, run npm run dev, visit /tools/bake-environment.html and download the generated .env. Remove the temporary HDR afterward.

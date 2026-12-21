@@ -1,4 +1,4 @@
-import { DynamicTexture, Texture, Color3, MeshBuilder, ShaderMaterial } from '@babylonjs/core';
+import { PBRMaterial, DynamicTexture, Texture, Color3, MeshBuilder, ShaderMaterial } from '@babylonjs/core';
 import { seeded } from './track-layout.js';
 // Original seam-free procedural road maps, generated offline in the browser, in metre-scale UVs.
 export function roadMaterial(scene,mat,name,color,roughness){
@@ -54,4 +54,26 @@ export function createSky(scene){
  },{attributes:['position'],uniforms:['worldViewProjection']});
  shader.backFaceCulling=false;shader.disableDepthWrite=true;sky.material=shader;sky.isPickable=false;sky.infiniteDistance=true;sky.alwaysSelectAsActiveMesh=true;sky.renderingGroupId=0;
  return sky;
+}
+
+// Official CC0 scanned maps bundled in the game. Keep a cheap diffuse-only
+// material for the performance preset and a metallic/roughness PBR material.
+export function scannedSurface(scene,standard,asset,tint='#ffffff'){
+ const pbr=new PBRMaterial(asset+' scanned',scene);pbr.albedoColor=Color3.FromHexString(tint).toLinearSpace();
+ pbr.metallic=0;pbr.roughness=.91;pbr.backFaceCulling=false;pbr.environmentIntensity=.35;
+ const maps={standard,pbr,ready:false,color:null,normal:null,arm:null};
+ function load(key,linear){
+  return new Promise((resolve,reject)=>{
+   const t=new Texture(import.meta.env.BASE_URL+'assets/materials/'+asset+'_'+key+'.webp',scene,false,true,Texture.TRILINEAR_SAMPLINGMODE,()=>resolve(t),(_,e)=>reject(e??new Error(asset+' '+key)));
+   t.gammaSpace=!linear;t.wrapU=Texture.WRAP_ADDRESSMODE;t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=8;
+  });
+ }
+ maps.promise=Promise.all([load('diff',false),load('nor_gl',true),load('arm',true)]).then(([color,normal,arm])=>{
+  maps.color=color;maps.normal=normal;maps.arm=arm;
+  standard.diffuseColor=Color3.FromHexString(tint);standard.diffuseTexture=color;standard.bumpTexture=null;
+  pbr.albedoTexture=color;pbr.bumpTexture=normal;pbr.bumpTexture.level=.58;
+  pbr.metallicTexture=arm;pbr.useAmbientOcclusionFromMetallicTextureRed=true;pbr.useRoughnessFromMetallicTextureGreen=true;pbr.useMetallnessFromMetallicTextureBlue=true;pbr.useRoughnessFromMetallicTextureAlpha=false;
+  pbr.invertNormalMapY=true;maps.ready=true;return maps;
+ });
+ return maps;
 }

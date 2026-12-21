@@ -6,7 +6,7 @@ with sync_playwright() as p:
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
  page.goto('http://127.0.0.1:8080/',wait_until='domcontentloaded',timeout=90000)
- page.wait_for_selector('#scene[data-models="ready"]',state='attached',timeout=90000)
+ page.wait_for_selector('#scene[data-models="ready"][data-surface-maps="ready"][data-environment-map="ready"]',state='attached',timeout=90000)
  page.select_option('#layout','alder');page.select_option('#quality','balanced');page.click('#begin');page.wait_for_timeout(1500)
  assert int(page.locator('#scene').get_attribute('data-scenery-count'))>300
  page.screenshot(path='lean-alder.png')

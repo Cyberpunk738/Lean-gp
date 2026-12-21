@@ -1,4 +1,4 @@
-# LEAN GP — Tyre Dynamics v0.8.0
+# LEAN GP — Alder Park v0.9.0
 
 Third development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. The project includes adapted CC BY 4.0 motorcycle and rigged rider assets (see ASSETS.md). The former diagnostic geometry is retained as a loading fallback. The project is independent of MotoGP and its licensed games.
 
@@ -74,3 +74,7 @@ Session setup previews circuit geometry, its measured route length and personal 
 
 ## v0.8 motorcycle handling
 Independent front/rear friction ellipses, dynamic normal load prediction with load sensitivity, rear-only drive, distinct brake demand, engine braking, anti-wheelie drive cap, steering transient, simulated TC/ABS force limits, and damped suspension travel proxies. Sustained unsupported lean initiates a simplified low-side slide; press R to recover (race reset penalty applies). This is a calibrated fixed-step simcade approximation, not a measured tyre or full multibody solver.
+
+## v0.9 Alder Park
+The flagship original 2.28 km circuit now has 23 metres of elevation variation, graded crests and descents, up to approximately 3.8° banking, painted paved runoff, a pit lane and garage block, grid markings, rubber trace, revised safety structures and a graded landscape. Road collision/handling share the same sampled track profile and surface bands (grade, bank and different grip on paved runoff). Crossing the Alder barrier corridor causes a simplified speed-dissipating low-side or stop, rather than allowing unrestricted passage. Camera uses road grade and onboard lean. Lap records are deliberately separated from older physics/layout versions.
+The road uses bundled CC0 scanned diffuse/normal/packed PBR maps and an outdoor prefiltered environment map in balanced/quality. Performance uses diffuse-only scanned maps and disables image-based lighting, sky and shadows. This is not a full multibody motorcycle simulator, deformable crash model, or exact real-world circuit. Pit lane is visual, not a tactical pit-stop mode.

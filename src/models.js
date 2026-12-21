@@ -6,8 +6,8 @@ import {poseWeights} from './rider-pose.js';
 async function loadModel(scene, name){
   const response=await fetch(import.meta.env.BASE_URL+'assets/models/'+name+'.glb.gz');
   if(!response.ok)throw new Error(name+' asset: HTTP '+response.status);
-  const decoded=response.body.pipeThrough(new DecompressionStream('gzip'));
-  const bytes=new Uint8Array(await new Response(decoded).arrayBuffer());
+  const raw=new Uint8Array(await response.arrayBuffer());
+  const bytes=raw[0]===0x1f&&raw[1]===0x8b?new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):raw;
   return LoadAssetContainerAsync(bytes,scene,{pluginExtension:'.glb',name:name+'.glb'});
 }
 

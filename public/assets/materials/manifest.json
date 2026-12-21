@@ -1,0 +1,124 @@
+{
+  "acquired": "2026-12-21",
+  "assets": [
+    {
+      "asset": "asphalt_floor",
+      "author": "eye-candy.xyz",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/asphalt_floor",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_floor/asphalt_floor_diff_1k.jpg",
+      "sourceSha256": "3c4b3ff069a45e3af920f179ab8446a24c9c5cba32c563c235301e638e0ffb55",
+      "file": "asphalt_floor_diff.webp",
+      "sha256": "36fe795d49b3a52fce71decbb8ba207087915b9f5b0ed4c6572259bc702a8b3f",
+      "resolution": 1024,
+      "map": "diff"
+    },
+    {
+      "asset": "asphalt_floor",
+      "author": "eye-candy.xyz",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/asphalt_floor",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_floor/asphalt_floor_nor_gl_1k.jpg",
+      "sourceSha256": "726c4b2a4777a9f0ed2c7e174da12590dd135f476539dd61b642cb9af923d54f",
+      "file": "asphalt_floor_nor_gl.webp",
+      "sha256": "96a68f2ae8259bf74f91f3626b73e70aa5f8c3ac1c3f56bfd754f139ad97200d",
+      "resolution": 768,
+      "map": "nor_gl"
+    },
+    {
+      "asset": "asphalt_floor",
+      "author": "eye-candy.xyz",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/asphalt_floor",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_floor/asphalt_floor_arm_1k.jpg",
+      "sourceSha256": "d65ab3efb449c5c9c48a9bf6cce5002e654270e4c688fc25b9888e3aab7be710",
+      "file": "asphalt_floor_arm.webp",
+      "sha256": "2442c2cf177600d6599d2bc01234325f28cf277a525b6d678729c60799f27cf5",
+      "resolution": 512,
+      "map": "arm"
+    },
+    {
+      "asset": "gravelly_sand",
+      "author": "Dario Barresi",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/gravelly_sand",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravelly_sand/gravelly_sand_diff_1k.jpg",
+      "sourceSha256": "bc1624594ce807f04eaa023f6f9df93ffefd20904570cd46ca302b954ef80eec",
+      "file": "gravelly_sand_diff.webp",
+      "sha256": "b0ece4b4f399be966a7f98f7d974bedc0a7459cd4ba482f7d757905b7d4397c5",
+      "resolution": 512,
+      "map": "diff"
+    },
+    {
+      "asset": "gravelly_sand",
+      "author": "Dario Barresi",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/gravelly_sand",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravelly_sand/gravelly_sand_nor_gl_1k.jpg",
+      "sourceSha256": "7ccb08525d46520a6d00262f4f73483b3569cc6cbc2908da069f033290d1c2f8",
+      "file": "gravelly_sand_nor_gl.webp",
+      "sha256": "f74678b7f8e62b93292fbd0534d396af56cc1aff3a3f394bf01ed2b3fc499e4e",
+      "resolution": 512,
+      "map": "nor_gl"
+    },
+    {
+      "asset": "gravelly_sand",
+      "author": "Dario Barresi",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/gravelly_sand",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravelly_sand/gravelly_sand_arm_1k.jpg",
+      "sourceSha256": "24ae423af3a5ca6ba78fc02fc5257d0270888fb1e60996c761ee110994c6ed6b",
+      "file": "gravelly_sand_arm.webp",
+      "sha256": "ca13fff857e257d2a2ad123e57068b1b0161565ff8d14b9683c44cd1f5c765aa",
+      "resolution": 512,
+      "map": "arm"
+    },
+    {
+      "asset": "leafy_grass",
+      "author": "Charlotte Baglioni",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/leafy_grass",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+      "sourceSha256": "cfa40bc9d9417d1852db8753a8d5917f110c40101179f63543c382e39bc05e4a",
+      "file": "leafy_grass_diff.webp",
+      "sha256": "fb4eb1383a49aba1636096c8b0eaf10034250f702538c41fb6075b8d94dbb052",
+      "resolution": 512,
+      "map": "diff"
+    },
+    {
+      "asset": "leafy_grass",
+      "author": "Charlotte Baglioni",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/leafy_grass",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_nor_gl_1k.jpg",
+      "sourceSha256": "832328216adc0a7e1f70a31d5ee48c9ab7f2152d83816122736cf42ac4b2ebd6",
+      "file": "leafy_grass_nor_gl.webp",
+      "sha256": "3d2b1b8245984f7a65ca4a126cf68ca93614fece566086094adb17bb0f2b8620",
+      "resolution": 512,
+      "map": "nor_gl"
+    },
+    {
+      "asset": "leafy_grass",
+      "author": "Charlotte Baglioni",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/leafy_grass",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_arm_1k.jpg",
+      "sourceSha256": "95432451cb2693794459fe7ea339ea9ffdb5959c40373740f80a4aa1703f089d",
+      "file": "leafy_grass_arm.webp",
+      "sha256": "341ef2a9fc8cc9b3f6a439f78edf615175c1f06ab75b813b2aea28858a3bfd79",
+      "resolution": 512,
+      "map": "arm"
+    }
+  ],
+  "environment": {
+    "asset": "Hochsal Field",
+    "author": "Adrian Kubasa",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/hochsal_field",
+    "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/hochsal_field_1k.hdr",
+    "sourceSha256": "8a699b0c636c5483553c503db0d6d96d67011895d51ddeb4e04cde163544210b",
+    "file": "hochsal_field.env",
+    "sha256": "b821424a9f6d4582340384dca46246ca35f3b2727d44abf515ca5b0984e37dfe",
+    "cubeSize": 128
+  }
+}

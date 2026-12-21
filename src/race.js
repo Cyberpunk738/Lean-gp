@@ -1,5 +1,6 @@
 import { C, clamp, createBike, stepBike } from './physics.js';
-import { nearest, surfaceAt } from './course.js';
+import {stepOnCourse} from './course-physics.js';
+import { nearest, roadAt } from './course.js';
 export const riders=[
  {name:'PLAYER',number:7,team:'Vortex',color:'#c93132'},
  {name:'L. Vega',number:18,team:'Astra',color:'#4277cc'},
@@ -14,13 +15,13 @@ export const wrapAngle=x=>Math.atan2(Math.sin(x),Math.cos(x));
 export function makeRoute(course){
  const segments=[];let total=0;
  for(let i=1;i<course.pts.length;i++){const a=course.pts[i-1],b=course.pts[i];const len=Math.hypot(b.x-a.x,b.z-a.z);if(len<1e-6)continue;segments.push({a,b,len,s:total,heading:Math.atan2(b.x-a.x,b.z-a.z)});total+=len}
- return {segments,total};
+ return {segments,total,course};
 }
 export function routePoint(route,s,lane=0){
  s=((s%route.total)+route.total)%route.total;let lo=0,hi=route.segments.length-1;
  while(lo<hi){const mid=(lo+hi+1)>>1;if(route.segments[mid].s<=s)lo=mid;else hi=mid-1}
  const seg=route.segments[lo],t=(s-seg.s)/seg.len;
- return {x:seg.a.x+(seg.b.x-seg.a.x)*t+lane*Math.cos(seg.heading),z:seg.a.z+(seg.b.z-seg.a.z)*t-lane*Math.sin(seg.heading),heading:seg.heading};
+ const x=seg.a.x+(seg.b.x-seg.a.x)*t+lane*Math.cos(seg.heading),z=seg.a.z+(seg.b.z-seg.a.z)*t-lane*Math.sin(seg.heading);return {x,z,heading:seg.heading};
 }
 function createEntrant(course,route,id,gridIndex,kind){
  const gridS=gridIndex<0?0:30+Math.floor((7-gridIndex)/2)*8, lane=gridIndex<0?0:(gridIndex%2===0?-1:1)*2.6;
@@ -98,7 +99,7 @@ export function stepRace(r,input,dt){
    if(e.finish!==null)continue;
    e.contactCooldown=Math.max(0,e.contactCooldown-dt);
    const cmd=e.kind==='player'?input:aiInput(r,e);
-   stepBike(e.bike,cmd,dt,surfaceAt(r.course,e.bike.x,e.bike.z));
+   stepOnCourse(e.bike,cmd,dt,r.course);
    if(e.bike.crashed){e.valid=false;if(e.kind==='ai'&&e.bike.speed<1&&e.bike.slideTime>2.5){resetEntrant(r,e);continue}}
    updateProgress(r,e,dt);
  }

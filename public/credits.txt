@@ -11,3 +11,6 @@ The modified 3D assets are distributed under CC BY 4.0:
 See ASSETS.md for provenance, the scope of rights verification, and the asset preparation workflow.
 
 - [Sportsbike Flyby](https://freesound.org/people/richwise/sounds/361403/) by [richwise](https://freesound.org/people/richwise/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Adapted from official public preview: trimmed, faded and encoded as Ogg Vorbis.
+
+- [Asphalt Floor](https://polyhaven.com/a/asphalt_floor) by eye-candy.xyz, [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) by Dario Barresi, and [Leafy Grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni — [CC0](https://creativecommons.org/publicdomain/zero/1.0/), via Poly Haven. Resized and compressed for browser use.
+- [Hochsal Field HDRI](https://polyhaven.com/a/hochsal_field) by Adrian Kubasa, [CC0](https://creativecommons.org/publicdomain/zero/1.0/), via Poly Haven; adapted to a prefiltered environment map.

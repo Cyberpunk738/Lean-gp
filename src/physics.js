@@ -11,7 +11,7 @@ const torqueCurve=[[1900,48],[4000,64],[6000,82],[8000,97],[10000,110],[12000,12
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const damp=(x,t,k,dt)=>t+(x-t)*Math.exp(-k*dt);
 export function torque(rpm){for(let i=1;i<torqueCurve.length;i++){const [b,y]=torqueCurve[i],[a,x]=torqueCurve[i-1];if(rpm<=b)return x+(y-x)*clamp((rpm-a)/(b-a),0,1)}return 88}
-const SURFACE={asphalt:{mu:1,rolling:25},gravel:{mu:.54,rolling:120},grass:{mu:.37,rolling:185}};
+const SURFACE={asphalt:{mu:1,rolling:25},runoff:{mu:.82,rolling:40},gravel:{mu:.54,rolling:120},grass:{mu:.37,rolling:185}};
 export function createBike(spawn={x:0,z:0,heading:0}){
  return {...spawn,speed:0,lean:0,leanRate:0,steeringAngle:0,steer:0,throttle:0,brake:0,rearBrake:0,gear:1,rpm:C.idle,
  shiftCooldown:0,accel:0,latAccel:0,grip:0,slip:0,frontLoad:C.staticFront,frontGrip:0,rearGrip:0,frontTravel:.035,rearTravel:.035,

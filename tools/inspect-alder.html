@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Alder Park inspection (development only)</title><style>html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden}canvas{outline:none}</style></head><body>
+<canvas id="scene" aria-label="Alder Park circuit inspection"></canvas>
+<script type="module">
+import {createCourse,roadAt} from '../src/course.js';
+import {createBike} from '../src/physics.js';
+import {makeRoute,routePoint} from '../src/race.js';
+import {createRenderer} from '../src/render.js';
+const course=createCourse('alder'),route=makeRoute(course),canvas=document.querySelector('canvas'),renderer=createRenderer(canvas);
+renderer.setQuality('quality');renderer.setCourse(course);
+let bike;
+window.inspectAt=(fraction,lean=0,mode='quality')=>{
+ renderer.setQuality(mode);
+ const p=routePoint(route,route.total*fraction);
+ bike=createBike(p);bike.lean=lean;bike.speed=32;bike.throttle=.45;Object.assign(bike,{roadHeight:roadAt(course,p.x,p.z,p.heading).height});
+ renderer.update(bike,0,true);return {fraction,height:bike.roadHeight};
+};
+window.inspectAt(.28);
+renderer.engine.runRenderLoop(()=>renderer.update(bike,1/60));
+</script></body></html>
