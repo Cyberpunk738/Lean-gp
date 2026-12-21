@@ -27,7 +27,8 @@ export function roadMaterial(scene,mat,name,color,roughness){
 }
 export function createSky(scene){
  const sky=MeshBuilder.CreateSphere('daylight sky',{diameter:3400,segments:20,sideOrientation:2},scene);
- const shader=new ShaderMaterial('procedural daylight',scene,{
+ const photo=new Texture(import.meta.env.BASE_URL+'assets/scenery/kloppenheim_sky.webp',scene,false,true,Texture.TRILINEAR_SAMPLINGMODE);photo.wrapU=Texture.WRAP_ADDRESSMODE;photo.wrapV=Texture.CLAMP_ADDRESSMODE;
+ const shader=new ShaderMaterial('photographic daylight',scene,{
   vertexSource:`
   precision highp float;
   attribute vec3 position;
@@ -37,7 +38,7 @@ export function createSky(scene){
   `,
   fragmentSource:`
   precision highp float;
-  varying vec3 vPosition;
+  varying vec3 vPosition;uniform sampler2D panorama;uniform float photoReady;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
   float fbm(vec2 p){return noise(p)*.55+noise(p*2.03)*.27+noise(p*4.1)*.13+noise(p*8.2)*.05;}
@@ -49,9 +50,16 @@ export function createSky(scene){
    c=mix(c,vec3(.9,.92,.92),cloud*.83);
    float sun=pow(max(0.,dot(d,normalize(vec3(-.55,.65,.4)))),64.);
    c+=vec3(.12,.10,.07)*sun;
+   if(photoReady>.5){
+    float u=atan(d.z,d.x)/6.2831853+.5;float v=.5+asin(clamp(d.y,0.,1.))/3.14159265;
+    vec3 image=texture2D(panorama,vec2(u,v)).rgb;
+    c=mix(vec3(.66,.76,.82),image,smoothstep(0.,.045,d.y));
+   }
    gl_FragColor=vec4(c,1.);
   }`
- },{attributes:['position'],uniforms:['worldViewProjection']});
+ },{attributes:['position'],uniforms:['worldViewProjection','photoReady'],samplers:['panorama']});
+ shader.setTexture('panorama',photo);shader.setFloat('photoReady',0);sky.metadata={photoReady:false};
+ photo.onLoadObservable.addOnce(()=>{shader.setFloat('photoReady',1);sky.metadata.photoReady=true;});
  shader.backFaceCulling=false;shader.disableDepthWrite=true;sky.material=shader;sky.isPickable=false;sky.infiniteDistance=true;sky.alwaysSelectAsActiveMesh=true;sky.renderingGroupId=0;
  return sky;
 }

@@ -14,3 +14,6 @@ See ASSETS.md for provenance, the scope of rights verification, and the asset pr
 
 - [Asphalt Floor](https://polyhaven.com/a/asphalt_floor) by eye-candy.xyz, [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) by Dario Barresi, and [Leafy Grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni — [CC0](https://creativecommons.org/publicdomain/zero/1.0/), via Poly Haven. Resized and compressed for browser use.
 - [Hochsal Field HDRI](https://polyhaven.com/a/hochsal_field) by Adrian Kubasa, [CC0](https://creativecommons.org/publicdomain/zero/1.0/), via Poly Haven; adapted to a prefiltered environment map.
+
+- [Tree Small 02](https://polyhaven.com/a/tree_small_02) by Rico Cilliers, CC0 1.0. Three baked transparent impostors from the textured source LOD1.
+- [Kloppenheim 03](https://polyhaven.com/a/kloppenheim_03) by Greg Zaal, CC0 1.0. Tonemapped sky and environment cubemap derived from official downloads.

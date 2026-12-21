@@ -62,10 +62,18 @@ export function trackScenery(course){
  const rand=seeded(5137);
  const xs=course.pts.map(p=>p.x),zs=course.pts.map(p=>p.z);
  const minX=Math.min(...xs)-100,maxX=Math.max(...xs)+100,minZ=Math.min(...zs)-100,maxZ=Math.max(...zs)+100;
- for(let i=0;i<410;i++){
+ for(let i=0;i<(course.id==='alder'?650:410);i++){
   const x=minX+(maxX-minX)*rand(),z=minZ+(maxZ-minZ)*rand(),p={x,z};
   if(!safe(p,28)||boxes.some(b=>b.material==='building'&&Math.hypot(b.x-x,b.z-z)<18))continue;
   trees.push({x,z,y:roadAt(course,x,z).height,h:5+rand()*6,r:1.8+rand()*1.6,angle:rand()*Math.PI*2,tone:Math.floor(rand()*3)});
+ }
+ if(course.id==='alder'){
+  // Staggered woodland belt behind runoff, with a clear pit/paddock zone.
+  for(let s=170;s<route.total-70;s+=12)for(const side of [-1,1]){
+   const p=at(s+(rand()-.5)*9,side*(half+34+rand()*43));
+   if(!safe(p,28)||trees.some(t=>Math.hypot(t.x-p.x,t.z-p.z)<6)||boxes.some(b=>b.material==='building'&&Math.hypot(b.x-p.x,b.z-p.z)<18))continue;
+   trees.push({x:p.x,z:p.z,y:roadAt(course,p.x,p.z).height,h:6+rand()*7,r:2.5+rand()*2,angle:rand()*Math.PI*2,tone:Math.floor(rand()*3)});
+  }
  }
  for(const p of signs)p.y=roadAt(course,p.x,p.z,p.heading).height;return {boxes,trees,signs};
 }

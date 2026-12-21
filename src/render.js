@@ -15,7 +15,7 @@ export function createRenderer(canvas){
  const scene=new Scene(engine);scene.clearColor=new Color4(.66,.76,.82,1);scene.fogMode=Scene.FOGMODE_EXP2;scene.fogDensity=.0013;scene.fogColor=new Color3(.66,.76,.82);
  const camera=new FreeCamera('chase',new Vector3(0,4,-9),scene);camera.minZ=.15;camera.maxZ=2200;camera.fov=.83;
  const hemi=new HemisphericLight('sky fill',new Vector3(.25,1,.3),scene);hemi.intensity=.65;hemi.groundColor=col('#69786A');
- const sun=new DirectionalLight('sun',new Vector3(-.55,-1,.4),scene);sun.intensity=1.0;sun.position=new Vector3(20,35,-10);
+ const sun=new DirectionalLight('sun',new Vector3(-.49,-.84,-.36),scene);sun.intensity=1.15;sun.position=new Vector3(20,35,-10);
  const shadows=new ShadowGenerator(1024,sun);shadows.usePercentageCloserFiltering=true;shadows.bias=.001;
  const mat=(name,hex,shine=.05)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=col(hex);m.specularColor=new Color3(shine,shine,shine);return m};
  const asphalt=mat('test asphalt','#555b5c'), grass=mat('terrain','#4b5942'),gravel=mat('runoff','#81796b'),white=mat('paint','#eae9dc'),dark=mat('rubber','#202326'),metal=mat('machined alloy','#808c93',.4),body=mat('P1000 proxy','#ad262b',.36),visor=mat('visor','#283c48',.7),suit=mat('suit','#293030'),helmet=mat('helmet','#eaece5',.3),red=mat('marker red','#b84b37'),runoff=mat('painted runoff','#42685a'),rubber=mat('rubber deposits','#25292a');
@@ -29,7 +29,7 @@ export function createRenderer(canvas){
  const asphaltMaps=roadMaterial(scene,asphalt,'asphalt','494e50',35);
  const gravelMaps=roadMaterial(scene,gravel,'gravel','887e70',65);
  const sky=createSky(scene);
- const outdoor=CubeTexture.CreateFromPrefilteredData(import.meta.env.BASE_URL+'assets/materials/hochsal_field.env',scene);outdoor.name='Hochsal Field IBL';scene.environmentTexture=outdoor;scene.environmentIntensity=.65;canvas.dataset.environmentMap='loading';outdoor.onLoadObservable.addOnce(()=>canvas.dataset.environmentMap='ready');
+ const outdoor=CubeTexture.CreateFromPrefilteredData(import.meta.env.BASE_URL+'assets/scenery/kloppenheim_03.env',scene);outdoor.name='Kloppenheim 03 IBL';scene.environmentTexture=outdoor;scene.environmentIntensity=.65;canvas.dataset.environmentMap='loading';outdoor.onLoadObservable.addOnce(()=>canvas.dataset.environmentMap='ready');
  grass.diffuseTexture=grain('grass detail','abb59a',40);
  const surfaceSets={asphalt:scannedSurface(scene,asphalt,'asphalt_floor','#b1c4d8'),gravel:scannedSurface(scene,gravel,'gravelly_sand','#e0e0d7'),grass:scannedSurface(scene,grass,'leafy_grass','#b9d8a4')};
  canvas.dataset.surfaceMaps='loading';
@@ -38,6 +38,14 @@ export function createRenderer(canvas){
  // Faint feathered rubber trace, just a surface-wear cue, not a driving assist.
  const rubberTex=new DynamicTexture('rubber feather',{width:128,height:16},scene,true);const rc=rubberTex.getContext(),g=rc.createLinearGradient(0,0,128,0);
  g.addColorStop(0,'rgba(30,32,32,0)');g.addColorStop(.3,'rgba(30,32,32,.30)');g.addColorStop(.5,'rgba(30,32,32,.42)');g.addColorStop(.7,'rgba(30,32,32,.30)');g.addColorStop(1,'rgba(30,32,32,0)');rc.fillStyle=g;rc.fillRect(0,0,128,16);rubberTex.hasAlpha=true;rubberTex.update();rubber.diffuseTexture=rubberTex;rubber.useAlphaFromDiffuseTexture=true;rubber.alpha=.55;rubber.specularColor=Color3.Black();
+ // Soft contact occlusion complements the moving sun shadow, including in
+ // Performance mode where dynamic shadows are disabled.
+ const contactTexture=new DynamicTexture('tyre contact occlusion',{width:128,height:128},scene,true);
+ const shadowCtx=contactTexture.getContext(),radial=shadowCtx.createRadialGradient(64,64,0,64,64,64);
+ radial.addColorStop(0,'rgba(8,10,10,.70)');radial.addColorStop(.30,'rgba(8,10,10,.44)');radial.addColorStop(1,'rgba(8,10,10,0)');
+ shadowCtx.fillStyle=radial;shadowCtx.fillRect(0,0,128,128);contactTexture.hasAlpha=true;contactTexture.update();
+ const contactMat=new StandardMaterial('contact occlusion',scene);contactMat.diffuseTexture=contactTexture;contactMat.useAlphaFromDiffuseTexture=true;contactMat.disableLighting=true;contactMat.emissiveColor=Color3.Black();contactMat.specularColor=Color3.Black();contactMat.transparencyMode=2;contactMat.disableDepthWrite=true;
+ const contactShadows=[-.7155,.7195,0].map((d,i)=>{const mesh=MeshBuilder.CreateGround('contact patch '+i,{width:i===2?.95:.35,height:i===2?1.8:.48},scene);mesh.material=contactMat;mesh.isPickable=false;return {mesh,d};});
  const root=new TransformNode('motorcycle position',scene);const roll=new TransformNode('lean pivot',scene);roll.parent=root;
  function box(name,w,h,d,x,y,z,m,parent=roll){const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
  function sphere(name,sx,sy,sz,x,y,z,m,parent=roll){const o=MeshBuilder.CreateSphere(name,{diameter:1,segments:14},scene);o.scaling.set(sx,sy,sz);o.position.set(x,y,z);o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
@@ -89,7 +97,7 @@ export function createRenderer(canvas){
  function upgradeOpponent(o){
   try{const model=mountRaceModels(assets,o.bank,'ai'+o.entry.id,o.entry.color,null);o.proxyNodes.forEach(n=>n.setEnabled(false));o.model=model;canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);}catch(err){console.warn('AI asset fallback',err)}
  }
- function setQuality(level){quality=level;scaling=level==='performance'?2.15:level==='quality'?1:opponents.length?1.4:1;engine.setHardwareScalingLevel(scaling);canvas.dataset.resolutionScale=scaling.toFixed(2);lastScaleCheck=performance.now();shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance';applySurfaceMaterials();sky.setEnabled(level!=='performance');scene.environmentTexture=level==='performance'?null:outdoor;environment?.setShadows(shadows,level==='quality')}
+ function setQuality(level){quality=level;scaling=level==='performance'?2.15:level==='quality'?1:opponents.length?1.4:1;engine.setHardwareScalingLevel(scaling);canvas.dataset.resolutionScale=scaling.toFixed(2);lastScaleCheck=performance.now();shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance';applySurfaceMaterials();sky.setEnabled(true);scene.environmentTexture=level==='performance'?null:outdoor;environment?.setShadows(shadows,level==='quality');environment?.setQuality(level)}
  function setOpponents(entries){
    for(const o of opponents){o.model?.dispose();o.root.dispose(false,false);o.color.dispose()}opponents=[];canvas.dataset.modelOpponents='0';
    setQuality(quality);
@@ -149,6 +157,11 @@ export function createRenderer(canvas){
    const m=MeshBuilder.CreateGround('level landscape',{width:3000,height:3000,subdivisions:1},scene);m.position.y=-.15;m.material=grass;m.receiveShadows=true;m.metadata={surface:'grass'};
    const uv=m.getVerticesData('uv');for(let i=0;i<uv.length;i++)uv[i]*=1500;m.updateVerticesData('uv',uv);trackMeshes.push(m);return;
   }
+  const hills=MeshBuilder.CreateGround('distant rolling hills',{width:3000,height:3000,subdivisions:66,updatable:true},scene);hills.position.set(310,-15,290);
+  const verts=hills.getVerticesData('position'),huv=hills.getVerticesData('uv'),hind=hills.getIndices(),hnorm=[];
+  for(let i=0;i<verts.length;i+=3){const x=verts[i],z=verts[i+2],r=Math.hypot(x,z),t=clamp((r-560)/340,0,1);verts[i+1]=t*(27+12*Math.sin(x*.0057)*Math.cos(z*.0046)+9*Math.sin((x+z)*.006));}
+  for(let i=0;i<huv.length;i++)huv[i]*=1100;
+  VertexData.ComputeNormals(verts,hind,hnorm);hills.updateVerticesData('position',verts);hills.updateVerticesData('uv',huv);hills.updateVerticesData('normal',hnorm);hills.material=grass;hills.metadata={surface:'grass'};hills.freezeWorldMatrix();trackMeshes.push(hills);
   const xs=course.pts.map(p=>p.x),zs=course.pts.map(p=>p.z),minX=Math.min(...xs)-160,maxX=Math.max(...xs)+160,minZ=Math.min(...zs)-160,maxZ=Math.max(...zs)+160;
   const nx=Math.ceil((maxX-minX)/11),nz=Math.ceil((maxZ-minZ)/11),p=[],u=[],idx=[],norm=[];
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
@@ -163,7 +176,7 @@ export function createRenderer(canvas){
  }
  function setCourse(course){
   trackMeshes.forEach(m=>m.dispose());trackMeshes=[];environment?.dispose();activeCourse=course;
-  environment=createEnvironment(scene,course);environment.setShadows(shadows,quality==='quality');canvas.dataset.sceneryCount=String(environment.count);landscape(course);
+  environment=createEnvironment(scene,course);environment.setShadows(shadows,quality==='quality');environment.setQuality(quality);canvas.dataset.sceneryCount=String(environment.count);landscape(course);
   const half=course.width/2;
   ribbon(course,-half-5,half+5,-.065,gravel,'gravel shoulder',{surface:'gravel',uv:2.5});
   ribbon(course,-half,half,0,asphalt,'surface',{surface:'asphalt',uv:2.3});
@@ -215,6 +228,10 @@ export function createRenderer(canvas){
  function update(s,dt,instant=false){
  updatePose(poseState,s,dt,instant);
  const road=activeCourse?roadAt(activeCourse,s.x,s.z,s.heading):{height:0,grade:0};const contact=chassisContact(s.lean,road.bank??0,s.frontTravel,s.rearTravel);root.position.set(s.x,road.height+.008+(s.crashed?Math.max(.20,contact.heave):contact.heave),s.z);root.rotation.y=s.heading;root.rotation.x=-road.grade;roll.rotation.z=-s.lean;roll.rotation.x=contact.pitch;
+ for(const {mesh,d} of contactShadows){
+   const x=s.x+Math.sin(s.heading)*d,z=s.z+Math.cos(s.heading)*d,r=activeCourse?roadAt(activeCourse,x,z,s.heading):road;
+   mesh.position.set(x,r.height+.011,z);mesh.rotation.set(-r.grade,s.heading,-(r.bank??0));mesh.setEnabled(!s.crashed);
+ }
  canvas.dataset.riderLean=poseState.lean.toFixed(3);canvas.dataset.riderStance=poseState.stance.toFixed(3);
  playerModel?.pose(poseState.lean,poseState.stance);
  playerModel?.suspension(contact.offset);
@@ -235,8 +252,8 @@ export function createRenderer(canvas){
  cameraTarget.copyFrom(Vector3.Lerp(cameraTarget,target,a));
  const headLean=cameraMode===1?clamp(s.lean*.65,-.68,.68):0;
  camera.upVector.set(Math.cos(s.heading)*Math.sin(headLean),Math.cos(headLean),-Math.sin(s.heading)*Math.sin(headLean));
- camera.setTarget(cameraTarget);camera.fov=damp(camera.fov,(cameraMode===1?.95:.80)+clamp(s.speed/95,0,1)*.18,3,dt);
- canvas.dataset.roadHeight=road.height.toFixed(2);canvas.dataset.roadGrade=road.grade.toFixed(3);for(const m of [sun])m.position=root.position.add(new Vector3(20,35,-10));
+ canvas.dataset.foliage=environment?.foliageReady()?"ready":"fallback";canvas.dataset.skyPhoto=sky.metadata.photoReady?'ready':'fallback';camera.setTarget(cameraTarget);camera.fov=damp(camera.fov,(cameraMode===1?.95:.80)+clamp(s.speed/95,0,1)*.18,3,dt);
+ canvas.dataset.roadHeight=road.height.toFixed(2);canvas.dataset.roadGrade=road.grade.toFixed(3);for(const m of [sun])m.position=root.position.add(new Vector3(20,35,15));
  updateOpponents(s);
  const now=performance.now();if(quality==='balanced'&&now-lastScaleCheck>2200){lastScaleCheck=now;const next=nextResolutionScale(scaling,engine.getFps());if(next!==scaling){scaling=next;engine.setHardwareScalingLevel(next);canvas.dataset.resolutionScale=next.toFixed(2);}}
  scene.render();

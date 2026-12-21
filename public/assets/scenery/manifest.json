@@ -1,0 +1,41 @@
+{
+  "asset": "tree_small_02",
+  "author": "Rico Cilliers",
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/a/tree_small_02",
+  "sourceApi": "https://api.polyhaven.com/files/tree_small_02",
+  "derived": "Cycles LOD1 orthographic transparent renders, 512px WebP",
+  "sourceFiles": {
+    "tree_small_02_1k.blend": "af3fef6da3eb97057d9d4d3c4281c5944696b8d518715deddd8500482d30b1bd",
+    "textures/tree_small_02_nor_gl_1k.exr": "cf999e30663267b55b6fab43ca97c1e96176bdc67268e6c25854d53f15267d64",
+    "textures/tree_small_02_rough_1k.exr": "1ed5ad24397c065beb2b2d3521470730f24e957cbd5fb323ad3f9b6d267b4585",
+    "textures/tree_small_02_leaves_nor_gl_1k.png": "fa4ad390f2e68b745db8f568cad64c3272696c5e01312ae564795e37724d79b8",
+    "textures/tree_small_02_leaves_rough_1k.png": "f005213467e38bcb355b00c9a6eb9896b8d810ee885d5c7fa308d9f3326ef602",
+    "textures/tree_small_02_branch_nor_gl_1k.png": "0338a1400391893fdf6c6cbd1c22a573d6ab2300ad771d4916184bf206e1a671",
+    "textures/tree_small_02_branch_rough_1k.png": "f285a54d141f30e39c7741e84a813c5cbccd9e9ee397af687176213f77d3e9a5",
+    "textures/tree_small_02_leaves_diff_1k.png": "d3fc48522c76aa1f91076c6b86f302669822ebe4e2acabd67d42c4d57eaa5ba0",
+    "textures/tree_small_02_diff_1k.jpg": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+    "textures/tree_small_02_leaves_alpha_1k.png": "4f143e2dda8a6a572f427ac378b92255d21761e4611de0d26e21816c01aa533b",
+    "textures/tree_small_02_branch_diff_1k.png": "a93ce54213c4a98cd01cb5c5f7ab46b77defcd66e1dd082e6912f6e60632e630"
+  },
+  "files": {
+    "broadleaf_1.webp": "a7ec063a7cb2475b7d5721ace175428961b1b741be6c18b1145a1d21b47af24b",
+    "broadleaf_2.webp": "27176558f7e9c2297b1836b2f66a1368c85dbf9573941c2a73b2ecfc77316731",
+    "broadleaf_0.webp": "f7901b19655875b2f5cef0ad18dd99c39c65afaf38e4a699336572d99d540327"
+  },
+  "photographicSky": {
+    "asset": "kloppenheim_03",
+    "author": "Greg Zaal",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/kloppenheim_03",
+    "sourceApi": "https://api.polyhaven.com/files/kloppenheim_03",
+    "sourceFiles": {
+      "kloppenheim_03.jpg": "c264924b5fd772bc235503ebc930f91198e06202e8057c056c3474ab12c6901d",
+      "kloppenheim_03_1k.hdr": "cf7220b7d6705577e772c28a75cfd67ef508b342904e24d20f227a38fe853130"
+    },
+    "files": {
+      "kloppenheim_sky.webp": "3d13b7dff0cfa0f2f4ed17b80c9550c25041b1c4d893c40d52fe04c0e334a638",
+      "kloppenheim_03.env": "954643d03f3ca660405b9294590985ae528bfa3269c92e9dc6f1a9fdbcb3c127"
+    }
+  }
+}

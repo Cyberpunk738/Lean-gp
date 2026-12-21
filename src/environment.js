@@ -1,4 +1,6 @@
 import {Mesh, VertexData, StandardMaterial, Color3, DynamicTexture, MeshBuilder, Matrix, Vector3, Quaternion} from '@babylonjs/core';
+import {buildCatchFence} from './fence.js';
+import {createFoliage} from './foliage.js';
 import {trackScenery} from './track-layout.js';
 const box=VertexData.CreateBox({size:1});
 function batchBoxes(scene,name,material,items){
@@ -20,15 +22,23 @@ export function createEnvironment(scene,course){
  const make=(name,hex)=>{const m=new StandardMaterial('scenery '+name,scene);m.diffuseColor=Color3.FromHexString(hex);m.specularColor=new Color3(.03,.03,.03);materials.push(m);return m};
  const colors={concrete:'#9c9d94',steel:'#9daeb1',post:'#4a5150',wire:'#6d7777',building:'#dbd9cc',roof:'#374851',window:'#416879',garage:'#333b3e',seat:'#3b657e',doorTrim:'#5a6464',roofVent:'#697678',tyreWall:'#292f30',tyreCap:'#89918e'};
  for(const [name,color] of Object.entries(colors)){
-  const items=layout.boxes.filter(x=>x.material===name);if(items.length)meshes.push(batchBoxes(scene,name,make(name,color),items));
+  const items=layout.boxes.filter(x=>x.material===name);if(items.length&&name!=='tyreWall'&&name!=='tyreCap')meshes.push(batchBoxes(scene,name,make(name,color),items));
  }
  // Shared low-detail tree shapes use thin instances rather than one draw call per tree.
+ const impostors=course.id==='alder'?createFoliage(scene,layout.trees):null;
+ const catchFence=course.id==='alder'?buildCatchFence(scene,course):null;
  const trunk=MeshBuilder.CreateCylinder('tree trunks',{height:1,diameterTop:.16,diameterBottom:.28,tessellation:6},scene);
  trunk.material=make('bark','#54483b');meshes.push(trunk);
  const foliage=['#3a5637','#486744','#345943'].map((color,i)=>{
   const mesh=MeshBuilder.CreateIcoSphere('tree canopy '+i,{radius:1,subdivisions:2,flat:false},scene);mesh.material=make('foliage '+i,color);meshes.push(mesh);return mesh;
  });
  const matrix=(mesh,x,y,z,sx,sy,sz,yaw)=>mesh.thinInstanceAdd(Matrix.Compose(new Vector3(sx,sy,sz),Quaternion.RotationYawPitchRoll(yaw,0,0),new Vector3(x,y,z)),false);
+ const stacks=layout.boxes.filter(x=>x.material==='tyreWall');
+ if(stacks.length){
+  const tyre=MeshBuilder.CreateTorus('stacked tyre barriers',{diameter:.57,thickness:.21,tessellation:12},scene);tyre.material=make('worn barrier tyres','#282a29');meshes.push(tyre);
+  for(const b of stacks)for(let i=0;i<8;i++)for(let layer=0;layer<3;layer++){const q=(i-3.5)*.82;matrix(tyre,b.x+Math.sin(b.heading)*q,b.y-.24+layer*.22+Math.sin(b.pitch??0)*q,b.z+Math.cos(b.heading)*q,1,1,1,0);}
+  tyre.thinInstanceBufferUpdated('matrix');tyre.thinInstanceRefreshBoundingInfo(true);tyre.freezeWorldMatrix();tyre.receiveShadows=true;
+ }
  for(const t of layout.trees){
   matrix(trunk,t.x,t.y+t.h*.28,t.z,t.h*.12,t.h*.56,t.h*.12,t.angle);
   const m=foliage[t.tone];
@@ -49,5 +59,5 @@ export function createEnvironment(scene,course){
   plane.position.set(item.x,item.y+(item.gantry?5.75:1.65),item.z);plane.rotation.y=item.heading+Math.PI;plane.material=labels.get(key);meshes.push(plane);
  }
  let shadow=null;const casters=meshes.filter(m=>['building','roof','tree trunks'].includes(m.name)||m.name.startsWith('tree canopy'));
- return {count:layout.boxes.length+layout.trees.length+layout.signs.length,setShadows(s,on){if(shadow){for(const mesh of casters)shadow.removeShadowCaster(mesh);shadow=null;}if(on){shadow=s;for(const mesh of casters)shadow.addShadowCaster(mesh);}},dispose(){if(shadow)for(const mesh of casters)shadow.removeShadowCaster(mesh);for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}};
+ return {count:layout.boxes.length+layout.trees.length+layout.signs.length,foliageReady:()=>{const ready=impostors?.isReady()??false;if(ready)for(const m of [trunk,...foliage])m.setEnabled(false);return ready;},setQuality(level){catchFence?.setEnabled(level!=='performance');},setShadows(s,on){if(shadow){for(const mesh of casters)shadow.removeShadowCaster(mesh);shadow=null;}if(on){shadow=s;for(const mesh of casters)shadow.addShadowCaster(mesh);}},dispose(){impostors?.dispose();catchFence?.dispose();if(shadow)for(const mesh of casters)shadow.removeShadowCaster(mesh);for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}};
 }

@@ -8,6 +8,7 @@ with sync_playwright() as p:
  page.goto('http://127.0.0.1:8080/',wait_until='domcontentloaded',timeout=90000)
  page.wait_for_selector('#scene[data-models="ready"][data-surface-maps="ready"][data-environment-map="ready"]',state='attached',timeout=90000)
  page.select_option('#layout','alder');page.select_option('#quality','balanced');page.click('#begin');page.wait_for_timeout(1500)
+ page.wait_for_selector('#scene[data-foliage="ready"][data-sky-photo="ready"]',timeout=90000,state='attached')
  assert int(page.locator('#scene').get_attribute('data-scenery-count'))>300
  page.screenshot(path='lean-alder.png')
  page.keyboard.down('w');page.wait_for_timeout(2400);page.keyboard.up('w');assert int(page.locator('#speed').inner_text())>0

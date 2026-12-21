@@ -5,7 +5,7 @@ const engine=new Engine(document.querySelector('#c'),false),scene=new Scene(engi
 try{
  const hdr=await new Promise((resolve,reject)=>{const t=new HDRCubeTexture('/assets/materials/_source.hdr',scene,128,false,true,false,true,()=>resolve(t),(_,e)=>reject(e??new Error('HDR load failed')));});
  const bytes=await CreateEnvTextureAsync(hdr);
- const a=document.querySelector('#download');a.href=URL.createObjectURL(new Blob([bytes]));a.download='hochsal_field.env';a.hidden=false;
+ const a=document.querySelector('#download');a.href=URL.createObjectURL(new Blob([bytes]));a.download='environment.env';a.hidden=false;
  document.body.dataset.ready='true';
 }catch(e){console.error(e);document.body.dataset.error=String(e);}
 </script>
