@@ -1,5 +1,6 @@
 import { LoadAssetContainerAsync, Color3, Quaternion, Vector3, TransformNode } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
+import {poseWeights} from './rider-pose.js';
 
 // Static gzip files avoid server-specific Content-Encoding configuration.
 async function loadModel(scene, name){
@@ -28,19 +29,40 @@ export function mountRaceModels(assets, parent, id, color, shadow){
   const bikeMaterials=new Set(m.rootNodes.flatMap(n=>[n,...n.getDescendants()]).flatMap(n=>n.material?[n.material]:[]));
   const paint=[...bikeMaterials].find(mat=>mat.name.includes('Team paint'));
   if(paint)paint.albedoColor=Color3.FromHexString(color).toLinearSpace();
+  // Sample the authored pose lattice; animations never play on an elapsed-time loop.
+  const tracks=[];
   for(const group of r.animationGroups){
-    // Single authored racing pose retained as a skinned, one-frame animation.
-    group.start(false,1,group.from,group.to);
-    group.goToFrame(group.from);
-    group.pause();
+    for(const {animation,target} of group.targetedAnimations){
+      const property=animation.targetProperty;
+      const samples=Array.from({length:9},(_,i)=>animation.evaluate(group.from+(group.to-group.from)*i/8).clone());
+      const neutral=samples[0];
+      target[property].copyFrom(neutral);
+      const quaternion=neutral instanceof Quaternion;
+      if(samples.some(v=>!v.equalsWithEpsilon(neutral,1e-5)))tracks.push({target,property,samples,quaternion});
+    }
   }
+  function pose(lean,stance){
+    const weights=poseWeights(lean,stance);
+    for(const {target,property,samples,quaternion} of tracks){
+      let x=0,y=0,z=0,w=0;
+      const ref=samples[weights[0][0]];
+      for(const [i,weight] of weights){
+        const q=samples[i],sign=quaternion&&Quaternion.Dot(ref,q)<0?-1:1,k=weight*sign;
+        x+=q.x*k;y+=q.y*k;z+=q.z*k;if(quaternion)w+=q.w*k;
+      }
+      if(quaternion){target[property].copyFromFloats(x,y,z,w);target[property].normalize();}
+      else target[property].copyFromFloats(x,y,z);
+    }
+  }
+  pose(0,0);
   for(const n of nodes){
     if(n.getTotalVertices?.()>0){n.receiveShadows=true;if(shadow)shadow.addShadowCaster(n);}
   }
   const originals=wheels.map(w=>w.rotationQuaternion?.clone()??Quaternion.FromEulerVector(w.rotation));
   // Wheel meshes rotate around their actual axle centers, independently of lean.
   return {
-    spin(angle){wheels.forEach((w,i)=>{w.rotationQuaternion=originals[i].multiply(Quaternion.RotationAxis(Vector3.Right(),angle));});},
+    spin(angle,steer=0){wheels.forEach((w,i)=>{const steerQ=Quaternion.RotationAxis(Vector3.Up(),i===1?-steer:0);w.rotationQuaternion=originals[i].multiply(steerQ).multiply(Quaternion.RotationAxis(Vector3.Right(),angle));});},
+    pose, poseTracks:tracks.length,
     dispose(){
       if(shadow)for(const n of nodes)if(n.getTotalVertices?.()>0)shadow.removeShadowCaster(n);
       [...m.animationGroups,...r.animationGroups].forEach(g=>g.dispose());

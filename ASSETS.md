@@ -31,3 +31,6 @@ blender -b -P tools/prepare-models.py -- /path/to/extracted/bike /path/to/extrac
 for f in public/assets/models/*.glb; do gzip -n -9 -c "$f" > "$f.gz"; rm "$f"; done
 ```
 Opponent LOD: run blender -b -P tools/prepare-opponents.py -- public/assets/models after compression. The combined 15,088-triangle opponent export is approximately 78% lighter than the 68,416-triangle detailed bike and rider; its pose is baked, tires and wheel components stay independent. Circuit PBR textures, real engine samples, rig animation beyond the riding pose, dynamic distance LODs and detailed environmental artwork remain pending.
+
+## v0.4 rider dynamics
+The rider export now contains a nine-sample pose lattice authored with arm/leg IK: neutral, left/right hang-off, tuck and braking, and combinations. Source rig retained. Original source animations remain excluded. The AI model retains its baked neutral pose. No new third-party media.

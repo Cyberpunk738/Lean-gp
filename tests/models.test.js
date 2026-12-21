@@ -12,7 +12,7 @@ test('prototype includes independent wheels and authored paint',()=>{
  assert.ok(d.materials.some(m=>m.name==='Team paint'));assert.equal(d.images?.length??0,0);
 });
 test('rider preserves skin and authored stance without source branding textures',()=>{
- const d=model('rider');assert.ok(d.skins[0].joints.length>=90);assert.equal(d.animations.length,1);assert.equal(d.images?.length??0,0);
+ const d=model('rider');assert.ok(d.skins[0].joints.length>=90);assert.equal(d.animations.length,1);assert.ok(d.animations[0].samplers.some(s=>d.accessors[s.input].count===9));assert.equal(d.images?.length??0,0);
  assert.ok(d.materials.some(m=>m.name==='Helmet smoked visor'));
 });
 

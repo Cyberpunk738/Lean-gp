@@ -81,23 +81,34 @@ def aim(k,direction):
  p.matrix=mw.inverted()@m;bpy.context.view_layer.update()
 # Model is ~3.13 units tall. Scale factor .55 gives 1.72m standing stature.
 # Rider faces -Y in source; pelvis will be mapped to bike seat.
-aim('Hips',(0,-.48,.88))
-for k in ['Spine','Spine1','Spine2']:aim(k,(0,-.85,.52))
-aim('Neck',(0,-.25,1));aim('Head',(0,0,1))
 def ik(upper,lower,target,pole):
  a=head(upper);v=Vector(target)-a;dist=v.length;u=v.normalized()
  l1=(tail(upper)-a).length;l2=(tail(lower)-head(lower)).length
  d=max(abs(l1-l2)+.002,min(l1+l2-.003,dist));proj=(l1*l1-l2*l2+d*d)/(2*d)
  pv=Vector(pole);pv=(pv-u*pv.dot(u)).normalized()
  joint=a+u*proj+pv*math.sqrt(max(0,l1*l1-proj*proj));aim(upper,joint-a);aim(lower,a+u*d-head(lower))
-# Coordinates relative to pelvis, in unscaled source frame (x lateral, -y forward).
+# Authored pose lattice: lean side x tuck/braking. Hands and feet share fixed contact targets.
 hip=head('Hips')
-for side,sgn in [('Left',1),('Right',-1)]:
- aim(side+'Shoulder',(sgn,-.25,-.14))
- ik(side+'Arm',side+'ForeArm',hip+Vector((sgn*.53,-1.22,-.12)),(sgn*.7,.1,-1))
- aim(side+'Hand',(sgn*.02,-1,-.38))
- ik(side+'UpLeg',side+'Leg',hip+Vector((sgn*.37,-.10,-1.0)),(sgn*.5,-1,.05))
- aim(side+'Foot',(0,-1,-.16))
+poses=[(0,0),(-1,0),(1,0),(0,-1),(-1,-1),(1,-1),(0,1),(-1,1),(1,1)]
+def pose(side,stance):
+ for b in arm.pose.bones:b.matrix_basis.identity()
+ bpy.context.view_layer.update()
+ # source X is mirrored at the bike mount; positive side means rider's right.
+ shift=Vector((-side*.24, .09*max(0,stance)-.035*max(0,-stance), -.035*abs(side)))
+ p=bone('Hips');mw=arm.matrix_world;p.matrix=mw.inverted()@Matrix.Translation(shift)@mw@p.matrix
+ bpy.context.view_layer.update()
+ aim('Hips',(-side*.14,-.48-.11*max(0,-stance),.88))
+ z=.52+.47*stance
+ for k in ['Spine','Spine1','Spine2']:aim(k,(-side*.34,-.85,z))
+ aim('Neck',(-side*.15,-.25,1));aim('Head',(0,-.05,1))
+ for limb,sgn in [('Left',1),('Right',-1)]:
+  aim(limb+'Shoulder',(sgn,-.25,-.14))
+  ik(limb+'Arm',limb+'ForeArm',hip+Vector((sgn*.53,-1.22,-.12)),(sgn*.7,.1,-1))
+  aim(limb+'Hand',(sgn*.02,-1,-.38))
+  knee_out=.5+(.95 if sgn==-side else 0)
+  ik(limb+'UpLeg',limb+'Leg',hip+Vector((sgn*.37,-.10,-1.0)),(sgn*knee_out,-1,.05))
+  aim(limb+'Foot',(0,-1,-.16))
+pose(0,0)
 # Mesh material remapping, no original branded images exported.
 suit=material('Rider leather graphite',(.045,.052,.062),.66)
 panel=material('Rider accent red',(.48,.025,.035),.55)
@@ -134,6 +145,13 @@ for o in list(bpy.context.scene.objects):
    if abs(c.x)>.23 and c.z>.34:p.material_index=1
  elif 'Skin' in old or 'Eye' in old or 'Teeth' in old:setmat(o,skin)
  else:setmat(o,boots)
+# Record the nine hand/peg-constrained samples before reparenting.
+for frame,(lean,stance) in enumerate(poses,1):
+ pose(lean,stance)
+ for b in arm.pose.bones:
+  b.rotation_mode='QUATERNION'
+  b.keyframe_insert('location',frame=frame);b.keyframe_insert('rotation_quaternion',frame=frame);b.keyframe_insert('scale',frame=frame)
+bpy.context.scene.frame_start=1;bpy.context.scene.frame_end=len(poses);bpy.context.scene.frame_set(1)
 # Move the entire hierarchy as one unit, preserving skin matrices.
 parent=bpy.data.objects.new('RiderMount',None);bpy.context.collection.objects.link(parent)
 for o in list(bpy.context.scene.objects):
@@ -141,9 +159,5 @@ for o in list(bpy.context.scene.objects):
   mw=o.matrix_world.copy();o.parent=parent;o.matrix_world=mw
 # Map rider -Y -> bike +Y by a half turn; mount hips at calibrated saddle.
 scale=.55;rot=Matrix.Rotation(math.pi,4,'Z');mount=Vector((0,-.29,.93));parent.matrix_world=Matrix.Translation(mount)@rot@Matrix.Scale(scale,4)@Matrix.Translation(-hip)
-# glTF exports rest transforms plus pose only when baking animation; apply current pose
-# as a one-frame animation to preserve exact authored racing stance and skin.
-for b in arm.pose.bones:
- b.rotation_mode='QUATERNION';b.keyframe_insert('location',frame=1);b.keyframe_insert('rotation_quaternion',frame=1);b.keyframe_insert('scale',frame=1)
-bpy.context.scene.frame_set(1)
-bpy.ops.export_scene.gltf(filepath=str(out/'rider.glb'),export_format='GLB',export_texcoords=False,export_animations=True,export_frame_range=False,export_cameras=False,export_lights=False)
+# One authored animation lattice, sampled by gameplay rather than played as a clip.
+bpy.ops.export_scene.gltf(filepath=str(out/'rider.glb'),export_format='GLB',export_texcoords=False,export_animations=True,export_frame_range=True,export_cameras=False,export_lights=False)

@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {poseWeights,createPoseState,updatePose} from '../src/rider-pose.js';import {createBike,C} from '../src/physics.js';
+test('pose lattice corners and neutral are distinct',()=>{
+ assert.deepEqual(poseWeights(0,0),[[0,1]]);assert.deepEqual(poseWeights(-1,-1),[[4,1]]);assert.deepEqual(poseWeights(1,1),[[8,1]]);
+ for(let x=-1;x<=1;x+=.07)for(let y=-1;y<=1;y+=.09)assert.ok(Math.abs(poseWeights(x,y).reduce((s,[,w])=>s+w,0)-1)<1e-8);
+});
+test('rider tucks at speed, raises under brake and shifts with lean',()=>{
+ const b=createBike();b.speed=70;b.throttle=1;b.lean=C.maxLean/2;let s=createPoseState();updatePose(s,b,1,true);
+ assert.ok(s.stance<-.9&&s.lean===.5);b.brake=1;b.frontLoad=.9;updatePose(s,b,1,true);assert.ok(s.stance>.9&&s.pitch>0);
+ b.speed=0;b.brake=0;b.lean=0;updatePose(s,b,1,true);assert.equal(s.stance,0);assert.equal(s.lean,0);
+});

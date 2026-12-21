@@ -12,3 +12,11 @@ test('combined demand and reduced grip on gravel',()=>{const a=createBike(),b=cr
 test('manual shift stays within bounds',()=>{const b=createBike();run(b,{automatic:false,shift:-1},1);assert.equal(b.gear,1);run(b,{automatic:false,shift:1},2);assert.equal(b.gear,6)});
 test('course surface queries',()=>{const c=createCourse('straight');assert.equal(surfaceAt(c,0,100),'asphalt');assert.equal(surfaceAt(c,9,100),'gravel');assert.equal(surfaceAt(c,20,100),'grass');assert.equal(nearest(c,2,200).distance,2);const s=createCourse('skid');assert.equal(surfaceAt(s,0,0),'asphalt')});
 test('15 min deterministic variable input remains finite',()=>{const b=createBike();for(let i=0;i<120*900;i++){const t=i*dt;stepBike(b,{throttle:.5+.5*Math.sin(t*.2),brake:Math.max(0,Math.sin(t*.9)*.5),steer:Math.sin(t*.4)},dt,i%500<80?'grass':'asphalt');assert.ok(Number.isFinite(b.x)&&Number.isFinite(b.z)&&Number.isFinite(b.speed)&&b.speed>=0)}});
+test('roll reversal is bounded and steering is speed dependent',()=>{
+ const slow=createBike();slow.speed=2;run(slow,{steer:1},.7);
+ const fast=createBike();fast.speed=45;run(fast,{steer:1},.7);
+ assert.ok(Math.abs(slow.steeringAngle)>Math.abs(fast.steeringAngle)*3);
+ assert.ok(fast.leanRate<=2.6);const before=fast.lean;stepBike(fast,{steer:-1},dt);
+ assert.ok(Math.abs(fast.lean-before)<=2.6*dt+1e-9);
+ run(fast,{steer:-1},2);assert.ok(fast.lean<0);
+});

@@ -1,0 +1,21 @@
+import { clamp, damp, C } from './physics.js';
+// Pose index order matches the Blender authoring lattice.
+const GRID=[[4,3,5],[1,0,2],[7,6,8]];
+export function poseWeights(lean,stance){
+ const x=clamp(lean,-1,1)+1,y=clamp(stance,-1,1)+1;
+ const ix=Math.min(1,Math.floor(x)),iy=Math.min(1,Math.floor(y)),u=x-ix,v=y-iy;
+ return [[GRID[iy][ix],(1-u)*(1-v)],[GRID[iy][ix+1],u*(1-v)],[GRID[iy+1][ix],(1-u)*v],[GRID[iy+1][ix+1],u*v]].filter(([,w])=>w>1e-7);
+}
+export function createPoseState(){return {lean:0,stance:0,pitch:0};}
+export function updatePose(state,bike,dt,instant=false){
+ const lean=clamp(bike.lean/C.maxLean,-1,1);
+ const tuck=clamp((bike.speed-15)/40,0,1)*(.45+.55*bike.throttle);
+ const brake=clamp((bike.brake+.35*bike.rearBrake)*1.25,0,1)*clamp(bike.speed/6,0,1);
+ const stance=clamp(brake-tuck*(1-brake),-1,1);
+ // Visible chassis pitch is a small load-dependent approximation, not suspension physics.
+ const pitch=clamp((bike.frontLoad-.49)*.055,-.022,.022);
+ for(const [key,value,rate] of [['lean',lean,7],['stance',stance,5],['pitch',pitch,9]]){
+   state[key]=instant?value:damp(state[key],value,rate,dt);
+ }
+ return state;
+}

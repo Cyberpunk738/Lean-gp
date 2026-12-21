@@ -1,5 +1,6 @@
 import { Engine, Scene, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, DynamicTexture, MeshBuilder, Mesh, TransformNode, VertexData } from '@babylonjs/core';
 import { loadRaceModels, mountRaceModels } from './models.js';
+import {createPoseState,updatePose} from './rider-pose.js';
 import { clamp, damp } from './physics.js';
 import {makeRoute,routePoint,wrapAngle} from './race.js';
 
@@ -70,7 +71,7 @@ export function createRenderer(canvas){
   assets=bundle;playerModel=mountRaceModels(bundle,roll,'player','#CF293D',shadows);
   proxyNodes.forEach(n=>{n.setEnabled(false);for(const m of [n,...n.getDescendants()])if(m.getTotalVertices?.()>0)shadows.removeShadowCaster(m)});
   for(const o of opponents)upgradeOpponent(o);
-  canvas.dataset.models='ready';canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);
+  canvas.dataset.poseTracks=String(playerModel.poseTracks);canvas.dataset.models='ready';canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);
  }).catch(error=>{canvas.dataset.models='fallback';console.warn('Race models unavailable; diagnostic geometry retained.',error)});
  function upgradeOpponent(o){
   try{const model=mountRaceModels(assets,o.bank,'ai'+o.entry.id,o.entry.color,null);o.proxyNodes.forEach(n=>n.setEnabled(false));o.model=model;canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);}catch(err){console.warn('AI asset fallback',err)}
@@ -99,7 +100,7 @@ export function createRenderer(canvas){
      o.root.setEnabled(o.entry.finish===null);
      o.root.position.set(b.x,.018,b.z);o.root.rotation.y=b.heading;
      if(o.bank)o.bank.rotation.z=-b.lean;
-     for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;o.model?.spin(b.wheelAngle);
+     for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;o.model?.spin(b.wheelAngle,b.steeringAngle);
    }
  }
  let trackMeshes=[];
@@ -142,12 +143,15 @@ export function createRenderer(canvas){
  if(course.id==='oval')for(let i=0;i<8;i++){const row=Math.floor(i/2);const x=(i%2===0?-1:1)*2.6,z=30+row*8;const m=marker(x,z,.9,.15,white,.045);marker(x-.45,z-.75,.10,1.5,white,.045);marker(x+.45,z-.75,.10,1.5,white,.045)}
  }
  }
- let cameraMode=0;
+ let cameraMode=0;const poseState=createPoseState();
  function update(s,dt,instant=false){
- root.position.set(s.x,.018,s.z);root.rotation.y=s.heading;roll.rotation.z=-s.lean;
- playerModel?.spin(s.wheelAngle);wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
+ updatePose(poseState,s,dt,instant);
+ root.position.set(s.x,.018+Math.abs(poseState.pitch)*.725,s.z);root.rotation.y=s.heading;roll.rotation.z=-s.lean;roll.rotation.x=poseState.pitch;
+ canvas.dataset.riderLean=poseState.lean.toFixed(3);canvas.dataset.riderStance=poseState.stance.toFixed(3);
+ playerModel?.pose(poseState.lean,poseState.stance);
+ playerModel?.spin(s.wheelAngle,s.steeringAngle);wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
  const forward=new Vector3(Math.sin(s.heading),0,Math.cos(s.heading));const target=root.position.add(forward.scale(cameraMode===1?12:5)).add(new Vector3(0,cameraMode===1?1.15:1.15,0));
- const pos=root.position.add(forward.scale(cameraMode===1?.10:-5.5-s.speed*.009)).add(new Vector3(0,cameraMode===1?1.47:2.65,0));
+ const pos=root.position.add(forward.scale(cameraMode===1?.58:-4.7-s.speed*.009)).add(new Vector3(0,cameraMode===1?1.26:2.48,0));
  const a=instant?1:1-Math.exp(-7*dt);camera.position=Vector3.Lerp(camera.position,pos,a);camera.setTarget(target);camera.fov=damp(camera.fov,.82+clamp(s.speed/95,0,1)*.22,3,dt);
  for(const m of [sun])m.position=root.position.add(new Vector3(20,35,-10));
  updateOpponents();
