@@ -23,3 +23,6 @@ main[data-session="race"] .surface,main[data-session="time"] .surface{margin-top
 main[data-session="race"] .dashboard,main[data-session="time"] .dashboard{background:#12191bdc;border-left:3px solid #c6eb56}
 @media(max-width:950px){.setup-preview{display:none}#start{justify-content:flex-start}.actions{gap:5px}footer{padding:8px 12px}}
 @media(max-height:780px){#start{align-items:flex-start;padding:18px 4vw}#start .panel h2{font-size:40px;margin:8px 0}#start .panel p{font-size:13px;margin:6px 0 9px}#start .panel select{padding:8px}#start .panel label{margin-top:7px}.setup-preview{padding:18px}.setup-preview canvas{max-height:180px}}
+
+/* More telemetry without covering the driving view on 768px laptop screens. */
+.metrics .metric{margin-top:8px}.metrics .metric b{font-size:12px}@media(max-height:790px){.metrics{padding:10px;width:195px;top:18px}.metrics .metric{margin-top:5px;font-size:11px}.metrics .metric b{font-size:11px}}

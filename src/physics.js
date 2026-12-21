@@ -1,3 +1,4 @@
+import {updateSuspension} from './suspension.js';
 /** 120 Hz planar motorcycle model, SI units. Independent tyre contact budgets,
  * quasi-static load transfer, damped roll response and simulated control aids.
  * No rigid-body tyre carcass, suspension linkage or measured manufacturer data. */
@@ -14,7 +15,7 @@ export function torque(rpm){for(let i=1;i<torqueCurve.length;i++){const [b,y]=to
 const SURFACE={asphalt:{mu:1,rolling:25},runoff:{mu:.82,rolling:40},gravel:{mu:.54,rolling:120},grass:{mu:.37,rolling:185}};
 export function createBike(spawn={x:0,z:0,heading:0}){
  return {...spawn,speed:0,lean:0,leanRate:0,steeringAngle:0,steer:0,throttle:0,brake:0,rearBrake:0,gear:1,rpm:C.idle,
- shiftCooldown:0,accel:0,latAccel:0,grip:0,slip:0,frontLoad:C.staticFront,frontGrip:0,rearGrip:0,frontTravel:.035,rearTravel:.035,
+ shiftCooldown:0,accel:0,latAccel:0,grip:0,slip:0,frontLoad:C.staticFront,frontGrip:0,rearGrip:0,frontTravel:.035,rearTravel:.035,frontTravelVelocity:0,rearTravelVelocity:0,verticalG:1,
  tc:0,abs:0,lossRisk:0,crashed:false,crashSide:1,slideTime:0,grade:0,bank:0,roadHeight:0,surface:'asphalt',distance:0,elapsed:0,wheelAngle:0};
 }
 export function tyreBudget(longitudinal,lateral,load,mu=1){
@@ -39,6 +40,7 @@ function move(s,old,dt){
 export function stepBike(s,input,dt,surface='asphalt'){
  const env=typeof surface==='string'?{surface}:surface;
  const type=env.surface??'asphalt',road=SURFACE[type]??SURFACE.grass,grade=clamp(env.grade??0,-.24,.24),bank=clamp(env.bank??0,-.18,.18);
+ const verticalG=clamp(1+(env.verticalCurvature??0)*s.speed*s.speed/C.gravity,.68,1.38);s.verticalG=verticalG;
  s.elapsed+=dt;s.surface=type;s.grade=grade;s.bank=bank;s.roadHeight=env.height??0;
  const old=s.speed;
  if(s.crashed){
@@ -88,8 +90,8 @@ export function stepBike(s,input,dt,surface='asphalt'){
  let f,r,actual=0;
  for(let i=0;i<5;i++){
   const split=.35*C.staticFront+.65*normal;
-  f=tyreBudget(-frontBrake,tireLat*split,normal,road.mu);
-  r=tyreBudget(driveAccel-rearBrake-engineBrake,tireLat*(1-split),1-normal,road.mu);
+  f=tyreBudget(-frontBrake,tireLat*split,normal*verticalG,road.mu);
+  r=tyreBudget(driveAccel-rearBrake-engineBrake,tireLat*(1-split),(1-normal)*verticalG,road.mu);
   actual=f.longitudinal+r.longitudinal-drag-hill;
   normal=.5*normal+.5*normalFront(actual,grade);
  }
@@ -109,9 +111,8 @@ export function stepBike(s,input,dt,surface='asphalt'){
  s.steeringAngle=damp(s.steeringAngle,clamp(targetSteer,-.43,.43),14,dt);
  s.accel=actual;s.speed=Math.max(0,s.speed+s.accel*dt);
  if(s.speed===0)s.accel=0;
- // Sag / travel proxies from spring load, not a multibody suspension solution.
- s.frontTravel=damp(s.frontTravel,clamp(.035+(s.frontLoad-C.staticFront)*.095,.008,.095),14,dt);
- s.rearTravel=damp(s.rearTravel,clamp(.035-(s.frontLoad-C.staticFront)*.075,.008,.087),12,dt);
+ // Damped effective wheel rates with crest/valley load and mechanical travel stops.
+ updateSuspension(s,dt,s.frontLoad,verticalG);
  // Sustained inability to support the requested lean creates a recoverable low-side.
  const lateralDeficit=Math.max(0,Math.abs(requestedLat)-Math.abs(s.latAccel))/C.gravity;
  const risk=(Math.abs(s.lean)>.72&&s.speed>11&&Math.max(s.frontGrip,s.rearGrip)>1.13)?clamp((lateralDeficit-.24)*1.0,0,1.4):0;

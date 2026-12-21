@@ -3,6 +3,7 @@ import {nextResolutionScale} from './performance.js';
 import { createEnvironment } from './environment.js';
 import { roadMaterial,createSky,scannedSurface } from './track-materials.js';
 import { loadRaceModels, mountRaceModels } from './models.js';
+import {chassisContact} from './suspension.js';
 import {createPoseState,updatePose} from './rider-pose.js';
 import { clamp, damp } from './physics.js';
 import {roadAt,profileHeight,runoffWidth} from './course.js';
@@ -83,7 +84,7 @@ export function createRenderer(canvas){
   assets=bundle;playerModel=mountRaceModels(bundle,roll,'player','#CF293D',shadows);
   proxyNodes.forEach(n=>{n.setEnabled(false);for(const m of [n,...n.getDescendants()])if(m.getTotalVertices?.()>0)shadows.removeShadowCaster(m)});
   for(const o of opponents)upgradeOpponent(o);
-  canvas.dataset.poseTracks=String(playerModel.poseTracks);canvas.dataset.models='ready';canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);
+  canvas.dataset.poseTracks=String(playerModel.poseTracks);canvas.dataset.contactChains=String(playerModel.contactChains);canvas.dataset.models='ready';canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);
  }).catch(error=>{canvas.dataset.models='fallback';console.warn('Race models unavailable; diagnostic geometry retained.',error)});
  function upgradeOpponent(o){
   try{const model=mountRaceModels(assets,o.bank,'ai'+o.entry.id,o.entry.color,null);o.proxyNodes.forEach(n=>n.setEnabled(false));o.model=model;canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);}catch(err){console.warn('AI asset fallback',err)}
@@ -111,8 +112,8 @@ export function createRenderer(canvas){
    for(const o of opponents){
      const b=o.entry.bike;
      o.root.setEnabled(o.entry.finish===null&&Math.hypot(b.x-player.x,b.z-player.z)<420);
-     const road=activeCourse?roadAt(activeCourse,b.x,b.z,b.heading):{height:0,grade:0};o.root.position.set(b.x,road.height+.018,b.z);o.root.rotation.y=b.heading;o.root.rotation.x=-road.grade;
-     if(o.bank)o.bank.rotation.z=-b.lean;
+     const road=activeCourse?roadAt(activeCourse,b.x,b.z,b.heading):{height:0,grade:0};const c=chassisContact(b.lean,road.bank??0,b.frontTravel,b.rearTravel);o.root.position.set(b.x,road.height+.008+(b.crashed?Math.max(.20,c.heave):c.heave),b.z);o.root.rotation.y=b.heading;o.root.rotation.x=-road.grade;
+     if(o.bank){o.bank.rotation.z=-b.lean;o.bank.rotation.x=c.pitch;}o.model?.suspension(c.offset);
      for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;o.model?.spin(b.wheelAngle,b.steeringAngle);
    }
  }
@@ -213,16 +214,21 @@ export function createRenderer(canvas){
  let cameraMode=0;const poseState=createPoseState(),cameraTarget=new Vector3(0,1,5);
  function update(s,dt,instant=false){
  updatePose(poseState,s,dt,instant);
- const road=activeCourse?roadAt(activeCourse,s.x,s.z,s.heading):{height:0,grade:0};root.position.set(s.x,road.height+.018+Math.abs(poseState.pitch)*.725,s.z);root.rotation.y=s.heading;root.rotation.x=-road.grade;roll.rotation.z=-s.lean;roll.rotation.x=poseState.pitch;
+ const road=activeCourse?roadAt(activeCourse,s.x,s.z,s.heading):{height:0,grade:0};const contact=chassisContact(s.lean,road.bank??0,s.frontTravel,s.rearTravel);root.position.set(s.x,road.height+.008+(s.crashed?Math.max(.20,contact.heave):contact.heave),s.z);root.rotation.y=s.heading;root.rotation.x=-road.grade;roll.rotation.z=-s.lean;roll.rotation.x=contact.pitch;
  canvas.dataset.riderLean=poseState.lean.toFixed(3);canvas.dataset.riderStance=poseState.stance.toFixed(3);
  playerModel?.pose(poseState.lean,poseState.stance);
+ playerModel?.suspension(contact.offset);
+ if(playerModel){const error=playerModel.lockContacts(s.steeringAngle);canvas.dataset.contactError=error.toFixed(4);}
+ canvas.dataset.frontTravel=s.frontTravel.toFixed(4);canvas.dataset.rearTravel=s.rearTravel.toFixed(4);canvas.dataset.chassisPitch=contact.pitch.toFixed(4);
  playerModel?.spin(s.wheelAngle,s.steeringAngle);wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
  const forward=new Vector3(Math.sin(s.heading),Math.tan(road.grade),Math.cos(s.heading));
- const target=root.position.add(forward.scale(cameraMode===1?12:3.7)).add(new Vector3(0,1.15,0));
- let pos=root.position.add(forward.scale(-5.1-s.speed*.009)).add(new Vector3(0,2.62,0));
+ let target=root.position.add(forward.scale(cameraMode===1?18:4.3)).add(new Vector3(0,1.13,0));
+ let pos=root.position.add(forward.scale(-4.65-s.speed*.012)).add(new Vector3(0,1.95,0));
  if(cameraMode===1){
   root.computeWorldMatrix(true);roll.computeWorldMatrix(true);
-  pos=Vector3.TransformCoordinates(new Vector3(0,1.28,.58),roll.getWorldMatrix());
+  const head=playerModel?.headLocation();
+  pos=head?head.add(forward.scale(.19)).add(new Vector3(0,.07,0)):Vector3.TransformCoordinates(new Vector3(0,1.28,.58),roll.getWorldMatrix());
+  target=pos.add(forward.scale(18)).add(new Vector3(0,-.48,0));
  }
  const a=instant?1:1-Math.exp(-7*dt);
  camera.position=Vector3.Lerp(camera.position,pos,a);

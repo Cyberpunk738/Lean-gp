@@ -8,12 +8,13 @@ import {createRenderer} from '../src/render.js';
 const course=createCourse('alder'),route=makeRoute(course),canvas=document.querySelector('canvas'),renderer=createRenderer(canvas);
 renderer.setQuality('quality');renderer.setCourse(course);
 let bike;
-window.inspectAt=(fraction,lean=0,mode='quality')=>{
+window.inspectAt=(fraction,lean=0,mode='quality',controls={})=>{
  renderer.setQuality(mode);
  const p=routePoint(route,route.total*fraction);
- bike=createBike(p);bike.lean=lean;bike.speed=32;bike.throttle=.45;Object.assign(bike,{roadHeight:roadAt(course,p.x,p.z,p.heading).height});
+ bike=createBike(p);bike.lean=lean;bike.speed=32;bike.throttle=.45;Object.assign(bike,{roadHeight:roadAt(course,p.x,p.z,p.heading).height},controls);
  renderer.update(bike,0,true);return {fraction,height:bike.roadHeight};
 };
 window.inspectAt(.28);
-renderer.engine.runRenderLoop(()=>renderer.update(bike,1/60));
+window.inspectBike=()=>({...canvas.dataset});
+if(!new URLSearchParams(location.search).has("static"))renderer.engine.runRenderLoop(()=>renderer.update(bike,1/60));
 </script></body></html>

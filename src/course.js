@@ -38,7 +38,8 @@ function elevationAt(s,total){
  const [a,h0]=ELEVATION[i-1],[b,h1]=ELEVATION[i],t=limit((u-a)/(b-a),0,1);
  const height=h0+(h1-h0)*t*t*(3-2*t);
  const grade=Math.atan((h1-h0)*6*t*(1-t)/((b-a)*total));
- return {height,grade};
+ const verticalCurvature=(h1-h0)*6*(1-2*t)/(((b-a)*total)**2);
+ return {height,grade,verticalCurvature};
 }
 function cacheGeometry(pts,id){
  const segments=[],arc=[0];let total=0;
@@ -49,7 +50,7 @@ function cacheGeometry(pts,id){
   total+=len;arc.push(total);
  }
  const n=pts.length-1,profile=pts.map((p,i)=>{
-  if(id!=='alder')return {height:0,grade:0,bank:0,s:arc[i]??total};
+  if(id!=='alder')return {height:0,grade:0,bank:0,verticalCurvature:0,s:arc[i]??total};
   const j=i%n,a=pts[(j-5+n)%n],b=pts[(j+5)%n];
   const h0=Math.atan2(p.x-a.x,p.z-a.z),h1=Math.atan2(b.x-p.x,b.z-p.z);
   const k=Math.atan2(Math.sin(h1-h0),Math.cos(h1-h0))/Math.max(8,(Math.hypot(p.x-a.x,p.z-a.z)+Math.hypot(b.x-p.x,b.z-p.z))/2);
@@ -73,7 +74,7 @@ export function nearest(course,x,z){
 }
 export function trackProfile(course,n){
  const a=course.profile[n.index],b=course.profile[n.index+1]??a,lerp=k=>a[k]+(b[k]-a[k])*n.t;
- return {height:lerp('height'),grade:lerp('grade'),bank:lerp('bank')};
+ return {height:lerp('height'),grade:lerp('grade'),bank:lerp('bank'),verticalCurvature:lerp('verticalCurvature')};
 }
 export function runoffWidth(course,bank,side){
  return course.id==='alder'&&side*bank<0?limit(Math.abs(bank)/.066,0,1)*3.6:0;
@@ -93,6 +94,6 @@ export function roadAt(course,x,z,heading){
  }
  const diff=(heading??n.heading)-n.heading,c=Math.cos(diff),s=Math.sin(diff);
  const slope=Math.tan(p.grade),camber=Math.tan(p.bank);
- return {...n,surface:type,height,grade:Math.atan(slope*c-camber*s),bank:Math.atan(camber*c+slope*s)};
+ return {...n,surface:type,height,verticalCurvature:p.verticalCurvature*c*c,grade:Math.atan(slope*c-camber*s),bank:Math.atan(camber*c+slope*s)};
 }
 export function surfaceAt(course,x,z){return roadAt(course,x,z).surface}

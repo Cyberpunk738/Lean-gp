@@ -1,5 +1,6 @@
 import { LoadAssetContainerAsync, Color3, Quaternion, Vector3, TransformNode } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
+import {solveLimb} from './rider-ik.js';
 import {poseWeights} from './rider-pose.js';
 
 // Static gzip files avoid server-specific Content-Encoding configuration.
@@ -38,11 +39,12 @@ export function mountRaceModels(assets, parent, id, color, shadow){
       const neutral=samples[0];
       target[property].copyFrom(neutral);
       const quaternion=neutral instanceof Quaternion;
-      if(samples.some(v=>!v.equalsWithEpsilon(neutral,1e-5)))tracks.push({target,property,samples,quaternion});
+      if(samples.some(v=>!v.equalsWithEpsilon(neutral,1e-5))||/mixamorig:(Left|Right)(Arm|ForeArm|UpLeg|Leg)_/.test(target.name)&&quaternion)tracks.push({target,property,samples,quaternion});
     }
   }
   function pose(lean,stance){
-    const weights=poseWeights(lean,stance);
+    // Restrict upright braking envelope to keep both wrists within anatomical reach.
+    const weights=poseWeights(lean,stance>0?stance*.28:stance);
     for(const {target,property,samples,quaternion} of tracks){
       let x=0,y=0,z=0,w=0;
       const ref=samples[weights[0][0]];
@@ -55,14 +57,57 @@ export function mountRaceModels(assets, parent, id, color, shadow){
     }
   }
   pose(0,0);
+  // Keep blended joint lengths but correct wrist/ankle contact in the moving
+  // chassis frame. Neutral authored targets are calibrated from the same rig.
+  const pos=n=>{n.computeWorldMatrix(true);return n.getAbsolutePosition().clone();};
+  const joints=[];
+  if(!ai){
+    const lookup=k=>nodes.find(n=>n.name.startsWith(prefix+'mixamorig:'+k+'_'));
+    const inv=facing.computeWorldMatrix(true).clone().invert();
+    for(const side of ['Left','Right'])for(const [keys,hand] of [[['Arm','ForeArm','Hand'],true],[['UpLeg','Leg','Foot'],false]]){
+      const chain=keys.map(k=>lookup(side+k));if(chain.some(n=>!n))continue;
+      joints.push({chain,hand,target:Vector3.TransformCoordinates(pos(chain[2]),inv)});
+    }
+  }
+  const aim=(joint,child,target)=>{
+    const a=pos(joint),u=pos(child).subtract(a).normalize(),v=target.subtract(a).normalize();
+    const axis=Vector3.Cross(u,v),dot=Math.max(-1,Math.min(1,Vector3.Dot(u,v)));
+    if(axis.lengthSquared()>1e-12)joint.rotate(axis.normalize(),Math.acos(dot),1);
+    joint.computeWorldMatrix(true);child.computeWorldMatrix(true);
+  };
+  const gripCentre=joints.filter(j=>j.hand).reduce((p,j)=>p.addInPlace(j.target),Vector3.Zero()).scale(.5);
+  function lockContacts(steer){
+    if(!joints.length)return 0;
+    // Transform endpoints from model space; wrists follow the steering yaw.
+    const world=facing.computeWorldMatrix(true),turn=Quaternion.RotationAxis(Vector3.Up(),-steer);
+    let error=0;
+    for(const {chain:[a,b,c],target,hand} of joints){
+      const local=hand?target.subtract(gripCentre).applyRotationQuaternion(turn).add(gripCentre):target;
+      const goal=Vector3.TransformCoordinates(local,world);
+      const solved=solveLimb(pos(a).asArray(),pos(b).asArray(),pos(c).asArray(),goal.asArray());
+      aim(a,b,Vector3.FromArray(solved.joint));aim(b,c,Vector3.FromArray(solved.end));
+      error=Math.max(error,Vector3.Distance(pos(c),goal));
+    }
+    return error;
+  }
+  // More credible reflectance for the original fictional paint, visor and leather.
+  for(const mat of [...bikeMaterials,...r.rootNodes.flatMap(n=>[n,...n.getDescendants()]).map(n=>n.material).filter(Boolean)]){
+    if(!mat.clearCoat)continue;
+    if(/Team paint|Fairing pearl|Helmet pearl/.test(mat.name)){mat.clearCoat.isEnabled=true;mat.clearCoat.intensity=.76;mat.clearCoat.roughness=.21;}
+    else if(/visor|Smoked screen/.test(mat.name)){mat.clearCoat.isEnabled=true;mat.clearCoat.intensity=.9;mat.clearCoat.roughness=.12;}
+    else if(/Rider leather|Rider accent/.test(mat.name)&&mat.sheen){mat.sheen.isEnabled=true;mat.sheen.intensity=.15;mat.sheen.color=Color3.FromHexString('#646871');mat.sheen.roughness=.65;}
+  }
   for(const n of nodes){
     if(n.getTotalVertices?.()>0){n.receiveShadows=true;if(shadow)shadow.addShadowCaster(n);}
   }
   const originals=wheels.map(w=>w.rotationQuaternion?.clone()??Quaternion.FromEulerVector(w.rotation));
+  const wheelOrigins=wheels.map(w=>w.position.clone());
   // Wheel meshes rotate around their actual axle centers, independently of lean.
   return {
     spin(angle,steer=0){wheels.forEach((w,i)=>{const steerQ=Quaternion.RotationAxis(Vector3.Up(),i===1?-steer:0);w.rotationQuaternion=originals[i].multiply(steerQ).multiply(Quaternion.RotationAxis(Vector3.Right(),angle));});},
-    pose, poseTracks:tracks.length,
+    suspension(offset){wheels.forEach((w,i)=>{const o=i===0?offset.rear:offset.front;w.position.copyFrom(wheelOrigins[i]);w.position.y+=o.y;w.position.z-=o.z;});},
+    headLocation(){const n=nodes.find(n=>n.name.startsWith(prefix+"mixamorig:Head_"));return n?pos(n):null;},
+    pose, lockContacts, poseTracks:tracks.length, contactChains:joints.length,
     dispose(){
       if(shadow)for(const n of nodes)if(n.getTotalVertices?.()>0)shadow.removeShadowCaster(n);
       [...m.animationGroups,...r.animationGroups].forEach(g=>g.dispose());
