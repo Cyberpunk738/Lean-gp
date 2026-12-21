@@ -20,3 +20,27 @@ test('roll reversal is bounded and steering is speed dependent',()=>{
  assert.ok(Math.abs(fast.lean-before)<=2.6*dt+1e-9);
  run(fast,{steer:-1},2);assert.ok(fast.lean<0);
 });
+test('separate tyre budgets preserve friction ellipse and react to unloading',async()=>{
+ const {tyreBudget,normalFront}=await import('../src/physics.js');
+ const loaded=tyreBudget(8,7,.85),unloaded=tyreBudget(8,7,.15);
+ for(const t of [loaded,unloaded])assert.ok(Math.hypot(t.longitudinal/t.maxX,t.lateral/t.maxY)<=1+1e-10);
+ assert.ok(unloaded.demand>loaded.demand);assert.ok(normalFront(-8)>C.staticFront);assert.ok(normalFront(8)<C.staticFront);
+});
+test('braking compresses front, acceleration shifts rear and assistance responds',()=>{
+ const launch=createBike();run(launch,{throttle:1},2);assert.ok(launch.frontLoad<.3&&launch.rearTravel>.04);
+ const brake=createBike();brake.speed=40;run(brake,{brake:1,rearBrake:1},.8);
+ assert.ok(brake.frontLoad>.8&&brake.frontTravel>.06&&brake.abs>0);
+});
+test('steep lean on low grip can trigger a recoverable slide',()=>{
+ const b=createBike();b.speed=45;run(b,{steer:1,throttle:1},4,'gravel');
+ assert.equal(b.crashed,true);const before=b.speed;run(b,{throttle:1},1,'gravel');assert.ok(b.speed<before);
+ assert.equal(createBike().crashed,false);
+});
+test('longitudinal slope changes speed and banking supports lateral force',()=>{
+ const up=createBike(),down=createBike();up.speed=down.speed=40;
+ for(let i=0;i<120;i++){stepBike(up,{},dt,{surface:'asphalt',grade:.08});stepBike(down,{},dt,{surface:'asphalt',grade:-.08});}
+ assert.ok(down.speed>up.speed+1.3);
+ const flat=createBike(),bank=createBike();flat.speed=bank.speed=40;
+ for(let i=0;i<100;i++){stepBike(flat,{steer:.7},dt,{surface:'asphalt'});stepBike(bank,{steer:.7},dt,{surface:'asphalt',bank:.08});}
+ assert.ok(bank.grip<flat.grip);
+});

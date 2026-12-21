@@ -99,6 +99,7 @@ export function stepRace(r,input,dt){
    e.contactCooldown=Math.max(0,e.contactCooldown-dt);
    const cmd=e.kind==='player'?input:aiInput(r,e);
    stepBike(e.bike,cmd,dt,surfaceAt(r.course,e.bike.x,e.bike.z));
+   if(e.bike.crashed){e.valid=false;if(e.kind==='ai'&&e.bike.speed<1&&e.bike.slideTime>2.5){resetEntrant(r,e);continue}}
    updateProgress(r,e,dt);
  }
  // Simple soft contact envelope (not a rigid-body crash simulation).

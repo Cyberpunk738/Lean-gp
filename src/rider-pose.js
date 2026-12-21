@@ -13,7 +13,7 @@ export function updatePose(state,bike,dt,instant=false){
  const brake=clamp((bike.brake+.35*bike.rearBrake)*1.25,0,1)*clamp(bike.speed/6,0,1);
  const stance=clamp(brake-tuck*(1-brake),-1,1);
  // Visible chassis pitch is a small load-dependent approximation, not suspension physics.
- const pitch=clamp((bike.frontLoad-.49)*.055,-.022,.022);
+ const pitch=clamp((bike.frontTravel-bike.rearTravel)/C.wheelbase*.85,-.036,.036);
  for(const [key,value,rate] of [['lean',lean,7],['stance',stance,5],['pitch',pitch,9]]){
    state[key]=instant?value:damp(state[key],value,rate,dt);
  }

@@ -1,4 +1,4 @@
-# LEAN GP — Race Weekend v0.7.0
+# LEAN GP — Tyre Dynamics v0.8.0
 
 Third development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. The project includes adapted CC BY 4.0 motorcycle and rigged rider assets (see ASSETS.md). The former diagnostic geometry is retained as a loading fallback. The project is independent of MotoGP and its licensed games.
 
@@ -71,3 +71,6 @@ Player engine follows RPM, load and gear-change torque cut; nearby AI voices use
 
 ## v0.7 race weekend
 Session setup previews circuit geometry, its measured route length and personal best. Choose 3, 5 or 7 laps and AI difficulty; the race HUD is streamlined with optional telemetry (T). Performance mode uses fixed lower render resolution; Balanced adjusts resolution gradually to observed FPS. Distant vehicles are culled visually, standings DOM updates only on changes, and fixed-step simulation catches up through 250 ms of elapsed time before dropping excess backlog. GPU performance must still be profiled on physical hardware; software-rendered headless tests are functional checks, not a target-FPS benchmark. No deployed public game URL yet.
+
+## v0.8 motorcycle handling
+Independent front/rear friction ellipses, dynamic normal load prediction with load sensitivity, rear-only drive, distinct brake demand, engine braking, anti-wheelie drive cap, steering transient, simulated TC/ABS force limits, and damped suspension travel proxies. Sustained unsupported lean initiates a simplified low-side slide; press R to recover (race reset penalty applies). This is a calibrated fixed-step simcade approximation, not a measured tyre or full multibody solver.

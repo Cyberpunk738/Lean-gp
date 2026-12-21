@@ -6,6 +6,6 @@ test('pose lattice corners and neutral are distinct',()=>{
 });
 test('rider tucks at speed, raises under brake and shifts with lean',()=>{
  const b=createBike();b.speed=70;b.throttle=1;b.lean=C.maxLean/2;let s=createPoseState();updatePose(s,b,1,true);
- assert.ok(s.stance<-.9&&s.lean===.5);b.brake=1;b.frontLoad=.9;updatePose(s,b,1,true);assert.ok(s.stance>.9&&s.pitch>0);
+ assert.ok(s.stance<-.9&&s.lean===.5);b.brake=1;b.frontLoad=.9;b.frontTravel=.075;b.rearTravel=.012;updatePose(s,b,1,true);assert.ok(s.stance>.9&&s.pitch>0);
  b.speed=0;b.brake=0;b.lean=0;updatePose(s,b,1,true);assert.equal(s.stance,0);assert.equal(s.lean,0);
 });
