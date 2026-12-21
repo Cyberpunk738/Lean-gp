@@ -65,5 +65,5 @@ export function stepBike(s,input,dt,surface='asphalt'){
 }
 export class FixedStepper{
   constructor(hz=120){this.dt=1/hz;this.acc=0}
-  advance(frame,fn){this.acc+=clamp(frame,0,.1);let n=0;while(this.acc+1e-10>=this.dt){fn(this.dt);this.acc-=this.dt;n++}return n}
+  advance(frame,fn){this.acc+=clamp(frame,0,.25);let n=0;while(this.acc+1e-10>=this.dt){fn(this.dt);this.acc-=this.dt;n++}return n}
 }

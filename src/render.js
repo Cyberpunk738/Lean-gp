@@ -1,4 +1,5 @@
 import { Engine, Scene, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, DynamicTexture, MeshBuilder, Mesh, TransformNode, VertexData } from '@babylonjs/core';
+import {nextResolutionScale} from './performance.js';
 import { createEnvironment } from './environment.js';
 import { roadMaterial,createSky } from './track-materials.js';
 import { loadRaceModels, mountRaceModels } from './models.js';
@@ -68,7 +69,7 @@ export function createRenderer(canvas){
  rod('forearm',[side*.26,.15,.30],[side*.31,.02,.65],.052,suit,rider);
  }
  const proxyNodes=roll.getChildren().slice();
- let assets=null,playerModel=null,opponents=[],quality='balanced';
+ let assets=null,playerModel=null,opponents=[],quality='balanced',scaling=1,lastScaleCheck=0;
  canvas.dataset.models='loading';
  loadRaceModels(scene).then(bundle=>{
   assets=bundle;playerModel=mountRaceModels(bundle,roll,'player','#CF293D',shadows);
@@ -79,7 +80,7 @@ export function createRenderer(canvas){
  function upgradeOpponent(o){
   try{const model=mountRaceModels(assets,o.bank,'ai'+o.entry.id,o.entry.color,null);o.proxyNodes.forEach(n=>n.setEnabled(false));o.model=model;canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);}catch(err){console.warn('AI asset fallback',err)}
  }
- function setQuality(level){quality=level;engine.setHardwareScalingLevel(level==='performance'?1.85:level==='quality'?1:opponents.length?1.4:1);shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance';asphalt.bumpTexture=level==='performance'?null:asphaltMaps.normal;gravel.bumpTexture=level==='performance'?null:gravelMaps.normal;sky.setEnabled(level!=='performance')}
+ function setQuality(level){quality=level;scaling=level==='performance'?2.15:level==='quality'?1:opponents.length?1.4:1;engine.setHardwareScalingLevel(scaling);canvas.dataset.resolutionScale=scaling.toFixed(2);lastScaleCheck=performance.now();shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance';asphalt.bumpTexture=level==='performance'?null:asphaltMaps.normal;gravel.bumpTexture=level==='performance'?null:gravelMaps.normal;sky.setEnabled(level!=='performance')}
  function setOpponents(entries){
    for(const o of opponents){o.model?.dispose();o.root.dispose(false,false);o.color.dispose()}opponents=[];canvas.dataset.modelOpponents='0';
    setQuality(quality);
@@ -96,11 +97,12 @@ export function createRenderer(canvas){
      for(const [name,sx,sy,sz,x,y,z,m] of shapes){const mesh=MeshBuilder.CreateSphere('opponent '+name,{diameter:1,segments:8},scene);mesh.scaling.set(sx,sy,sz);mesh.position.set(x,y,z);mesh.material=m;mesh.parent=bank}
      const o={entry,root:clone,bank,axleNodes,color:tint,proxyNodes:bank.getChildren().slice()};opponents.push(o);if(assets)upgradeOpponent(o);
    }
+   setQuality(quality);
  }
- function updateOpponents(){
+ function updateOpponents(player){
    for(const o of opponents){
      const b=o.entry.bike;
-     o.root.setEnabled(o.entry.finish===null);
+     o.root.setEnabled(o.entry.finish===null&&Math.hypot(b.x-player.x,b.z-player.z)<420);
      o.root.position.set(b.x,.018,b.z);o.root.rotation.y=b.heading;
      if(o.bank)o.bank.rotation.z=-b.lean;
      for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;o.model?.spin(b.wheelAngle,b.steeringAngle);
@@ -157,7 +159,8 @@ export function createRenderer(canvas){
  const pos=root.position.add(forward.scale(cameraMode===1?.58:-5.1-s.speed*.009)).add(new Vector3(0,cameraMode===1?1.26:2.62,0));
  const a=instant?1:1-Math.exp(-7*dt);camera.position=Vector3.Lerp(camera.position,pos,a);camera.setTarget(target);camera.fov=damp(camera.fov,.82+clamp(s.speed/95,0,1)*.22,3,dt);
  for(const m of [sun])m.position=root.position.add(new Vector3(20,35,-10));
- updateOpponents();
+ updateOpponents(s);
+ const now=performance.now();if(quality==='balanced'&&now-lastScaleCheck>2200){lastScaleCheck=now;const next=nextResolutionScale(scaling,engine.getFps());if(next!==scaling){scaling=next;engine.setHardwareScalingLevel(next);canvas.dataset.resolutionScale=next.toFixed(2);}}
  scene.render();
  }
  window.addEventListener('resize',()=>engine.resize());

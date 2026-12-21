@@ -1,4 +1,4 @@
-# LEAN GP — Race Audio v0.6.0
+# LEAN GP — Race Weekend v0.7.0
 
 Third development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. The project includes adapted CC BY 4.0 motorcycle and rigged rider assets (see ASSETS.md). The former diagnostic geometry is retained as a loading fallback. The project is independent of MotoGP and its licensed games.
 
@@ -68,3 +68,6 @@ Original procedural asphalt and gravel detail/normal maps, daylight sky, batched
 
 ## v0.6 race audio
 Player engine follows RPM, load and gear-change torque cut; nearby AI voices use distance, stereo position and relative-motion Doppler. Wind, surface rumble and tyre scrub respond to speed/traction. A CC0 recorded sportsbike flyby plays on eligible closing passes. The player remains synthesised, not a recorded prototype V4. Audio starts only after the session button (browser autoplay policy), and fades on pause/mute.
+
+## v0.7 race weekend
+Session setup previews circuit geometry, its measured route length and personal best. Choose 3, 5 or 7 laps and AI difficulty; the race HUD is streamlined with optional telemetry (T). Performance mode uses fixed lower render resolution; Balanced adjusts resolution gradually to observed FPS. Distant vehicles are culled visually, standings DOM updates only on changes, and fixed-step simulation catches up through 250 ms of elapsed time before dropping excess backlog. GPU performance must still be profiled on physical hardware; software-rendered headless tests are functional checks, not a target-FPS benchmark. No deployed public game URL yet.
