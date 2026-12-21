@@ -18,3 +18,16 @@ For each acquired asset record title, author, source link, license version, orig
 
 ## v0.2 acquisition check
 The Sketchfab download endpoint returned authentication required. Poly Haven listed the textures but file acquisition returned HTTP 403. No restricted assets are included; the renderer uses explicitly provisional deterministic procedural materials and synthetic audio.
+
+## v0.3 model integration — 2026-12-21
+Both Sketchfab archives were supplied by the project owner. Their included license notices explicitly state CC BY 4.0, attribution required, commercial use allowed.
+
+- **SuperGP v1** by [SuperBiker](https://sketchfab.com/SuperBiker), [original model](https://sketchfab.com/3d-models/supergp-v1-7470a25431404034ab7521135eada178), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Archive SHA-256: `765111a615e0568c88861636c20bd43775e2d6ceb0bd81ef2ded50035b6d0f27`. Changes: stripped original textures and marks, original fictional paint and PBR materials, meter-scale axes, separated front/rear wheel assembly and gzip packaging.
+- **Rider** by [PropShop™](https://sketchfab.com/syedabbas0815), [original model](https://sketchfab.com/3d-models/rider-7c5da195bf6a4323a37390b299efba0c), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Archive SHA-256: `84a32fb3caa484c9c8c97be091e2f4eddab97ed758ee0eacd56b187950623fcc`. Changes: removed original branded textures and source animations, recolored materials, retained 92-joint skin, authored a single racing pose and fitted it to the motorcycle, gzip packaging. Source contains Wolf3D and Mixamo-named rig/materials; upstream rights beyond the provided CC BY notice have not been independently verified.
+
+Original downloads are not redistributed; only modified geometry and material exports are included. To rebuild, use Blender 4.x:
+```sh
+blender -b -P tools/prepare-models.py -- /path/to/extracted/bike /path/to/extracted/rider public/assets/models
+for f in public/assets/models/*.glb; do gzip -n -9 -c "$f" > "$f.gz"; rm "$f"; done
+```
+Opponent LOD: run blender -b -P tools/prepare-opponents.py -- public/assets/models after compression. The combined 15,088-triangle opponent export is approximately 78% lighter than the 68,416-triangle detailed bike and rider; its pose is baked, tires and wheel components stay independent. Circuit PBR textures, real engine samples, rig animation beyond the riding pose, dynamic distance LODs and detailed environmental artwork remain pending.

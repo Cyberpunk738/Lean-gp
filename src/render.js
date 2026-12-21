@@ -1,4 +1,5 @@
 import { Engine, Scene, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, DynamicTexture, MeshBuilder, Mesh, TransformNode, VertexData } from '@babylonjs/core';
+import { loadRaceModels, mountRaceModels } from './models.js';
 import { clamp, damp } from './physics.js';
 import {makeRoute,routePoint,wrapAngle} from './race.js';
 
@@ -62,10 +63,21 @@ export function createRenderer(canvas){
  rod('upper arm',[side*.14,.39,.19],[side*.26,.15,.30],.063,suit,rider);
  rod('forearm',[side*.26,.15,.30],[side*.31,.02,.65],.052,suit,rider);
  }
- let opponents=[],quality='balanced';
+ const proxyNodes=roll.getChildren().slice();
+ let assets=null,playerModel=null,opponents=[],quality='balanced';
+ canvas.dataset.models='loading';
+ loadRaceModels(scene).then(bundle=>{
+  assets=bundle;playerModel=mountRaceModels(bundle,roll,'player','#CF293D',shadows);
+  proxyNodes.forEach(n=>{n.setEnabled(false);for(const m of [n,...n.getDescendants()])if(m.getTotalVertices?.()>0)shadows.removeShadowCaster(m)});
+  for(const o of opponents)upgradeOpponent(o);
+  canvas.dataset.models='ready';canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);
+ }).catch(error=>{canvas.dataset.models='fallback';console.warn('Race models unavailable; diagnostic geometry retained.',error)});
+ function upgradeOpponent(o){
+  try{const model=mountRaceModels(assets,o.bank,'ai'+o.entry.id,o.entry.color,null);o.proxyNodes.forEach(n=>n.setEnabled(false));o.model=model;canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);}catch(err){console.warn('AI asset fallback',err)}
+ }
  function setQuality(level){quality=level;engine.setHardwareScalingLevel(level==='performance'?1.85:level==='quality'?1:opponents.length?1.4:1);shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance'}
  function setOpponents(entries){
-   for(const o of opponents){o.root.dispose(false,false);o.color.dispose()}opponents=[];
+   for(const o of opponents){o.model?.dispose();o.root.dispose(false,false);o.color.dispose()}opponents=[];canvas.dataset.modelOpponents='0';
    setQuality(quality);
    for(const entry of entries){
      const clone=new TransformNode('opponent '+entry.id,scene);
@@ -78,7 +90,7 @@ export function createRenderer(canvas){
      }
      const shapes=[['bike',.46,.45,1.25,0,.62,0,tint],['front',.40,.42,.54,0,.78,.55,tint],['tail',.33,.25,.57,0,.78,-.52,tint],['rider',.36,.55,.48,0,1.01,-.12,suit],['helmet',.26,.29,.30,0,1.30,.17,helmet]];
      for(const [name,sx,sy,sz,x,y,z,m] of shapes){const mesh=MeshBuilder.CreateSphere('opponent '+name,{diameter:1,segments:8},scene);mesh.scaling.set(sx,sy,sz);mesh.position.set(x,y,z);mesh.material=m;mesh.parent=bank}
-     opponents.push({entry,root:clone,bank,axleNodes,color:tint});
+     const o={entry,root:clone,bank,axleNodes,color:tint,proxyNodes:bank.getChildren().slice()};opponents.push(o);if(assets)upgradeOpponent(o);
    }
  }
  function updateOpponents(){
@@ -87,7 +99,7 @@ export function createRenderer(canvas){
      o.root.setEnabled(o.entry.finish===null);
      o.root.position.set(b.x,.018,b.z);o.root.rotation.y=b.heading;
      if(o.bank)o.bank.rotation.z=-b.lean;
-     for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;
+     for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;o.model?.spin(b.wheelAngle);
    }
  }
  let trackMeshes=[];
@@ -133,7 +145,7 @@ export function createRenderer(canvas){
  let cameraMode=0;
  function update(s,dt,instant=false){
  root.position.set(s.x,.018,s.z);root.rotation.y=s.heading;roll.rotation.z=-s.lean;
- wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
+ playerModel?.spin(s.wheelAngle);wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
  const forward=new Vector3(Math.sin(s.heading),0,Math.cos(s.heading));const target=root.position.add(forward.scale(cameraMode===1?12:5)).add(new Vector3(0,cameraMode===1?1.15:1.15,0));
  const pos=root.position.add(forward.scale(cameraMode===1?.10:-5.5-s.speed*.009)).add(new Vector3(0,cameraMode===1?1.47:2.65,0));
  const a=instant?1:1-Math.exp(-7*dt);camera.position=Vector3.Lerp(camera.position,pos,a);camera.setTarget(target);camera.fov=damp(camera.fov,.82+clamp(s.speed/95,0,1)*.22,3,dt);

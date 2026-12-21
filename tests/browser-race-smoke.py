@@ -5,8 +5,10 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':1280,'height':800})
  errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto('http://127.0.0.1:8080/',wait_until='networkidle')
- page.select_option('#mode','race'); assert page.locator('#layout').input_value()=='oval';page.select_option('#difficulty','easy');page.click('#begin')
+ page.wait_for_selector('#scene[data-models="ready"]',state='attached',timeout=90000)
+ page.select_option('#quality','performance');page.select_option('#mode','race'); assert page.locator('#layout').input_value()=='oval';page.select_option('#difficulty','easy');page.click('#begin')
  page.wait_for_timeout(8500)
+ assert page.locator('#scene').get_attribute('data-model-opponents')=='7'
  assert page.locator('#raceHud').is_visible(); assert page.locator('.rank-row').count()==8
  page.keyboard.down('w');page.wait_for_timeout(3500);page.keyboard.up('w')
  print('race speed',page.locator('#speed').inner_text(),'rank',page.locator('#racePosition').inner_text(),'errors',errors)

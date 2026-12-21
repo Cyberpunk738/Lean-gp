@@ -1,6 +1,6 @@
-# LEAN GP — Race Weekend v0.2.1
+# LEAN GP — Prototype Models v0.3.0
 
-Second development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. No external game assets are included; the visual model is a deliberately simple diagnostic proxy. The project is independent of MotoGP and its licensed games.
+Third development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. The project includes adapted CC BY 4.0 motorcycle and rigged rider assets (see ASSETS.md). The former diagnostic geometry is retained as a loading fallback. The project is independent of MotoGP and its licensed games.
 
 ## Run the playable build
 The Git repository contains source code. Install dependencies and build it first (the downloadable V0.1 ZIP already includes this build). From the project folder run:
@@ -53,3 +53,9 @@ This is a planar assisted controller: no true countersteering dynamics, independ
 
 ## Asset acquisition status
 Sketchfab download API required authentication for the target GP bike. The motorcycle download requires authentication; the texture host denied file downloads. No downloaded production meshes are included; no permission to redistribute third-party logos is assumed. See ASSETS.md for the validation queue. No hosting service is configured yet.
+
+## v0.3 asset milestone
+- Detailed prototype motorcycle and skinned rider in player and AI sessions (optimized baked opponent models), with separate rotating axles and fictional paint.
+- Authored fitted riding pose; rider weight-shift and hand/foot IK animation are still pending.
+- Bundled compressed GLB models, no external asset requests at runtime. Modern desktop Chromium/Firefox with WebGL2 and DecompressionStream required.
+- Both source notices and conversion script are retained. See ASSETS.md for attribution and remaining asset work.
