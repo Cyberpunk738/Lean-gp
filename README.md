@@ -1,4 +1,4 @@
-# LEAN GP — Rider Dynamics v0.4.0
+# LEAN GP — Circuit Atmosphere v0.5.0
 
 Third development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. The project includes adapted CC BY 4.0 motorcycle and rigged rider assets (see ASSETS.md). The former diagnostic geometry is retained as a loading fallback. The project is independent of MotoGP and its licensed games.
 
@@ -62,3 +62,6 @@ Sketchfab download API required authentication for the target GP bike. The motor
 
 ## v0.4 rider dynamics
 Nine authored skinned poses form a 3x3 lean/stance lattice. Runtime quaternion interpolation blends lateral hang-off, tuck and braking posture using the physics state, rather than replaying an animation loop. IK contact targets are fixed in authored poses; interpolation is approximate, not runtime full-body IK. Front wheel steering and small load-dependent chassis pitch are visual approximations. The physics model now integrates bounded, damped roll velocity while retaining its planar force model. AI riders use a baked pose for performance.
+
+## v0.5 circuit atmosphere
+Original procedural asphalt and gravel detail/normal maps, daylight sky, batched runoff safety structures, pit buildings, grandstand, braking boards, and thin-instanced tree scenery. Real racing layouts use edge/grid markings instead of a dashed road centerline. Scenery is visual only; no barrier collision model or terrain elevation is claimed. Performance mode disables normal maps, procedural sky and shadows.

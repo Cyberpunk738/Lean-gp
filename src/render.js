@@ -1,4 +1,6 @@
 import { Engine, Scene, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, DynamicTexture, MeshBuilder, Mesh, TransformNode, VertexData } from '@babylonjs/core';
+import { createEnvironment } from './environment.js';
+import { roadMaterial,createSky } from './track-materials.js';
 import { loadRaceModels, mountRaceModels } from './models.js';
 import {createPoseState,updatePose} from './rider-pose.js';
 import { clamp, damp } from './physics.js';
@@ -21,8 +23,9 @@ export function createRenderer(canvas){
    for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const noise=(seed/4294967296-.5)*variance;for(let k=0;k<3;k++)pixels.data[i+k]=clamp(rgb[k]+noise,0,255);pixels.data[i+3]=255}
    ctx.putImageData(pixels,0,0);t.wrapU=1;t.wrapV=1;t.update();return t
  }
- asphalt.diffuseColor=Color3.White();asphalt.diffuseTexture=grain('asphalt grain','55595a',32);
- gravel.diffuseColor=Color3.White();gravel.diffuseTexture=grain('runoff grain','81796b',55);
+ const asphaltMaps=roadMaterial(scene,asphalt,'asphalt','494e50',35);
+ const gravelMaps=roadMaterial(scene,gravel,'gravel','887e70',65);
+ const sky=createSky(scene);
  grass.diffuseTexture=grain('grass detail','abb59a',40);grass.diffuseTexture.uScale=500;grass.diffuseTexture.vScale=500;
  const terrain=MeshBuilder.CreateGround('terrain',{width:3000,height:3000},scene);terrain.position.y=-.15;terrain.material=grass;terrain.receiveShadows=true;
  const root=new TransformNode('motorcycle position',scene);const roll=new TransformNode('lean pivot',scene);roll.parent=root;
@@ -76,7 +79,7 @@ export function createRenderer(canvas){
  function upgradeOpponent(o){
   try{const model=mountRaceModels(assets,o.bank,'ai'+o.entry.id,o.entry.color,null);o.proxyNodes.forEach(n=>n.setEnabled(false));o.model=model;canvas.dataset.modelOpponents=String(opponents.filter(o=>o.model).length);}catch(err){console.warn('AI asset fallback',err)}
  }
- function setQuality(level){quality=level;engine.setHardwareScalingLevel(level==='performance'?1.85:level==='quality'?1:opponents.length?1.4:1);shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance'}
+ function setQuality(level){quality=level;engine.setHardwareScalingLevel(level==='performance'?1.85:level==='quality'?1:opponents.length?1.4:1);shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance';asphalt.bumpTexture=level==='performance'?null:asphaltMaps.normal;gravel.bumpTexture=level==='performance'?null:gravelMaps.normal;sky.setEnabled(level!=='performance')}
  function setOpponents(entries){
    for(const o of opponents){o.model?.dispose();o.root.dispose(false,false);o.color.dispose()}opponents=[];canvas.dataset.modelOpponents='0';
    setQuality(quality);
@@ -103,7 +106,7 @@ export function createRenderer(canvas){
      for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;o.model?.spin(b.wheelAngle,b.steeringAngle);
    }
  }
- let trackMeshes=[];
+ let trackMeshes=[],environment=null;
  function ribbon(course,lateralA,lateralB,y,material,name){
  const pos=[],idx=[],normals=[],uvs=[],pts=course.pts;let distance=0;
  for(let i=0;i<pts.length;i++){
@@ -117,7 +120,7 @@ export function createRenderer(canvas){
  }
  function marker(x,z,w,d,m,y=.012){const b=MeshBuilder.CreateBox('track marker',{width:w,height:.018,depth:d},scene);b.position.set(x,y,z);b.material=m;trackMeshes.push(b);return b}
  function setCourse(course){
- trackMeshes.forEach(m=>m.dispose());trackMeshes=[];
+ trackMeshes.forEach(m=>m.dispose());trackMeshes=[];environment?.dispose();environment=createEnvironment(scene,course);canvas.dataset.sceneryCount=String(environment.count);
  const half=course.width/2;
  ribbon(course,-half-5,half+5,-.065,gravel,'gravel shoulder');
  ribbon(course,-half,half,0,asphalt,'surface');
@@ -126,7 +129,7 @@ export function createRenderer(canvas){
  for(let z=0;z<=1000;z+=100){marker(0,z,course.width-.5,.18,white);for(const side of [-1,1]){marker(side*(half+1),z,.55,1.4,red,.10)}}
  for(let z=25;z<1050;z+=25)marker(0,z,.10,4,white);
  }else{
- for(let i=0;i<course.pts.length-1;i+=4){const p=course.pts[i],b=course.pts[i+1];const m=marker(p.x,p.z,.12,2.5,white);m.rotation.y=Math.atan2(b.x-p.x,b.z-p.z)}
+ // Real race courses have no dashed centerline. Use grid and edge markings only.
  const route=makeRoute(course);
  for(let i=0;i<16;i++){const p=routePoint(route,0,-half+(i+.5)*course.width/16);const m=marker(p.x,p.z,course.width/16,.9,i%2===0?white:dark,.045);m.rotation.y=p.heading}
  // At curving portions, lay alternating paint blocks as a kerb reference.
@@ -150,8 +153,8 @@ export function createRenderer(canvas){
  canvas.dataset.riderLean=poseState.lean.toFixed(3);canvas.dataset.riderStance=poseState.stance.toFixed(3);
  playerModel?.pose(poseState.lean,poseState.stance);
  playerModel?.spin(s.wheelAngle,s.steeringAngle);wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
- const forward=new Vector3(Math.sin(s.heading),0,Math.cos(s.heading));const target=root.position.add(forward.scale(cameraMode===1?12:5)).add(new Vector3(0,cameraMode===1?1.15:1.15,0));
- const pos=root.position.add(forward.scale(cameraMode===1?.58:-4.7-s.speed*.009)).add(new Vector3(0,cameraMode===1?1.26:2.48,0));
+ const forward=new Vector3(Math.sin(s.heading),0,Math.cos(s.heading));const target=root.position.add(forward.scale(cameraMode===1?12:3.7)).add(new Vector3(0,cameraMode===1?1.15:1.15,0));
+ const pos=root.position.add(forward.scale(cameraMode===1?.58:-5.1-s.speed*.009)).add(new Vector3(0,cameraMode===1?1.26:2.62,0));
  const a=instant?1:1-Math.exp(-7*dt);camera.position=Vector3.Lerp(camera.position,pos,a);camera.setTarget(target);camera.fov=damp(camera.fov,.82+clamp(s.speed/95,0,1)*.22,3,dt);
  for(const m of [sun])m.position=root.position.add(new Vector3(20,35,-10));
  updateOpponents();

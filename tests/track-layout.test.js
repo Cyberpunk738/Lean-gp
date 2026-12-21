@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createCourse,nearest} from '../src/course.js';import {trackScenery} from '../src/track-layout.js';
+test('generated circuit scenery is repeatable and safety barriers clear the racing surface',()=>{
+ for(const id of ['alder','oval','straight','skid']){
+  const c=createCourse(id),a=trackScenery(c),b=trackScenery(c);assert.deepEqual(a,b);assert.ok(a.boxes.length>40&&a.trees.length>20);
+  for(const box of a.boxes.filter(x=>x.material==='concrete'&&x.w===.4))assert.ok(nearest(c,box.x,box.z).distance>c.width/2+5.5);
+  for(const tree of a.trees)assert.ok(nearest(c,tree.x,tree.z).distance>c.width/2+28);
+ }
+});

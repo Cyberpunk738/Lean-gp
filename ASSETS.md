@@ -34,3 +34,6 @@ Opponent LOD: run blender -b -P tools/prepare-opponents.py -- public/assets/mode
 
 ## v0.4 rider dynamics
 The rider export now contains a nine-sample pose lattice authored with arm/leg IK: neutral, left/right hang-off, tuck and braking, and combinations. Source rig retained. Original source animations remain excluded. The AI model retains its baked neutral pose. No new third-party media.
+
+## v0.5 circuit atmosphere
+Original generated geometry, textures and shader sky (no additional third-party files). The Poly Haven file API again returned HTTP 403 from the build environment; scanned PBR materials remain unacquired. Original design does not represent a real venue.
