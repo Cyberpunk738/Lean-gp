@@ -9,3 +9,5 @@ The modified 3D assets are distributed under CC BY 4.0:
 - This work is based on [Rider](https://sketchfab.com/3d-models/rider-7c5da195bf6a4323a37390b299efba0c) by [PropShop™](https://sketchfab.com/syedabbas0815), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted materials, riding pose and compression; original rig retained.
 
 See ASSETS.md for provenance, the scope of rights verification, and the asset preparation workflow.
+
+- [Sportsbike Flyby](https://freesound.org/people/richwise/sounds/361403/) by [richwise](https://freesound.org/people/richwise/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Adapted from official public preview: trimmed, faded and encoded as Ogg Vorbis.

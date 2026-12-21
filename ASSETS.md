@@ -37,3 +37,7 @@ The rider export now contains a nine-sample pose lattice authored with arm/leg I
 
 ## v0.5 circuit atmosphere
 Original generated geometry, textures and shader sky (no additional third-party files). The Poly Haven file API again returned HTTP 403 from the build environment; scanned PBR materials remain unacquired. Original design does not represent a real venue.
+
+## v0.6 sound
+- **Sportsbike Flyby**, by [richwise](https://freesound.org/people/richwise/), [source page](https://freesound.org/people/richwise/sounds/361403/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Public HQ MP3 preview acquired from the official page on 2026-12-21. Source preview SHA-256: `fe0a9c7b6286119598505e9dfeb86f7f22077135ca27c0417e15212bd4af4f0e`. Trimmed 3.6–9.4s, faded, converted to 44.1 kHz stereo Ogg Vorbis. Export SHA-256: `0ccc3814180459b33b3a7e8ef73842be23cb731b78a3dcc6e17a752b4eca6e3f`. Used as an occasional spatial race pass-by accent, not a continuous player loop.
+- Player and nearby opponent engine voices use original procedural uneven-firing engine synthesis. No measured V4 engine bank or authentic engine-specific timbre is claimed. Wind, granular road and tyre scrub are generated signals.

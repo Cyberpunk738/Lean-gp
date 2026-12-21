@@ -74,6 +74,6 @@ function hud(){
 setCourse('straight');
 render.engine.runRenderLoop(()=>{const now=performance.now(),dt=Math.min(.1,(now-clock)/1000);clock=now;
  if(running)stepper.advance(dt,tick);
- render.update(bike,dt);audio.update(bike,running);
+ render.update(bike,dt);audio.update(bike,running,race?.entrants.slice(1)??[]);$('scene').dataset.audio=audio.status;$('scene').dataset.flyby=String(audio.sampleReady);
  if(now-lastHud>65){hud();lastHud=now}
 });

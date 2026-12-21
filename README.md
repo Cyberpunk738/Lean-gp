@@ -1,4 +1,4 @@
-# LEAN GP — Circuit Atmosphere v0.5.0
+# LEAN GP — Race Audio v0.6.0
 
 Third development milestone for an original fictional desktop-browser motorcycle simcade. This is a playable simcade race prototype, not a finished commercial racing game. The project includes adapted CC BY 4.0 motorcycle and rigged rider assets (see ASSETS.md). The former diagnostic geometry is retained as a loading fallback. The project is independent of MotoGP and its licensed games.
 
@@ -65,3 +65,6 @@ Nine authored skinned poses form a 3x3 lean/stance lattice. Runtime quaternion i
 
 ## v0.5 circuit atmosphere
 Original procedural asphalt and gravel detail/normal maps, daylight sky, batched runoff safety structures, pit buildings, grandstand, braking boards, and thin-instanced tree scenery. Real racing layouts use edge/grid markings instead of a dashed road centerline. Scenery is visual only; no barrier collision model or terrain elevation is claimed. Performance mode disables normal maps, procedural sky and shadows.
+
+## v0.6 race audio
+Player engine follows RPM, load and gear-change torque cut; nearby AI voices use distance, stereo position and relative-motion Doppler. Wind, surface rumble and tyre scrub respond to speed/traction. A CC0 recorded sportsbike flyby plays on eligible closing passes. The player remains synthesised, not a recorded prototype V4. Audio starts only after the session button (browser autoplay policy), and fades on pause/mute.
