@@ -41,6 +41,19 @@ function elevationAt(s,total){
  const verticalCurvature=(h1-h0)*6*(1-2*t)/(((b-a)*total)**2);
  return {height,grade,verticalCurvature};
 }
+const CELL=24, SEARCH_MARGIN=24;
+const bucketKey=(x,z)=>Math.floor(x/CELL)+','+Math.floor(z/CELL);
+function indexSegments(segments){
+ const buckets=new Map();
+ for(const seg of segments){
+  const minX=Math.floor((Math.min(seg.a.x,seg.b.x)-SEARCH_MARGIN)/CELL),maxX=Math.floor((Math.max(seg.a.x,seg.b.x)+SEARCH_MARGIN)/CELL);
+  const minZ=Math.floor((Math.min(seg.a.z,seg.b.z)-SEARCH_MARGIN)/CELL),maxZ=Math.floor((Math.max(seg.a.z,seg.b.z)+SEARCH_MARGIN)/CELL);
+  for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++){
+   const key=x+','+z;let group=buckets.get(key);if(!group)buckets.set(key,group=[]);group.push(seg);
+  }
+ }
+ return buckets;
+}
 function cacheGeometry(pts,id){
  const segments=[],arc=[0];let total=0;
  for(let i=1;i<pts.length;i++){
@@ -60,17 +73,28 @@ function cacheGeometry(pts,id){
  });
  // Last point is the same physical point on a closed route.
  if(id!=='straight')profile[profile.length-1]={...profile[0],s:total};
- return {segments,total,profile};
+ return {segments,total,profile,spatialIndex:indexSegments(segments)};
 }
-export function nearest(course,x,z){
+function nearestFrom(course,x,z,segments){
  let best=Infinity,along=0,lateral=0,index=0,tBest=0,heading=0;
- for(const seg of course.segments){
+ for(const seg of segments){
   const {a,dx,dz,len,len2,s}=seg;
   const t=limit(((x-a.x)*dx+(z-a.z)*dz)/len2,0,1);
   const ox=x-a.x-t*dx,oz=z-a.z-t*dz,d=ox*ox+oz*oz;
   if(d<best){best=d;along=s+len*t;lateral=(ox*dz-oz*dx)/len;index=seg.index;tBest=t;heading=seg.heading}
  }
  return {distance:Math.sqrt(best),along,total:course.total,lateral,index,t:tBest,heading};
+}
+// Every segment closer than SEARCH_MARGIN is guaranteed to be in the bucket.
+ // Keep the full exact scan for distant scenery and off-track positions.
+export function nearestBrute(course,x,z){return nearestFrom(course,x,z,course.segments);}
+export function nearest(course,x,z){
+ const candidates=course.spatialIndex?.get(bucketKey(x,z));
+ if(candidates?.length){
+  const result=nearestFrom(course,x,z,candidates);
+  if(result.distance<SEARCH_MARGIN)return result;
+ }
+ return nearestBrute(course,x,z);
 }
 export function trackProfile(course,n){
  const a=course.profile[n.index],b=course.profile[n.index+1]??a,lerp=k=>a[k]+(b[k]-a[k])*n.t;

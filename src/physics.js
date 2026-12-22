@@ -1,3 +1,4 @@
+import {beginCrash,updateCrashYaw,updateRearSlide} from './crash-dynamics.js';
 import {tyreCondition,updateTyre,burnFuel,FUEL_CAPACITY,WARMER_TEMP} from './tyres.js';
 import {updateSuspension} from './suspension.js';
 /** 120 Hz planar motorcycle model, SI units. Independent tyre contact budgets,
@@ -17,7 +18,7 @@ const SURFACE={asphalt:{mu:1,rolling:25},runoff:{mu:.82,rolling:40},gravel:{mu:.
 export function createBike(spawn={x:0,z:0,heading:0}){
  return {...spawn,speed:0,lean:0,leanRate:0,steeringAngle:0,steer:0,hangOff:0,effectiveLean:0,tyreLat:0,frontSlipAngle:0,rearSlipAngle:0,brakeStandUp:0,throttle:0,brake:0,rearBrake:0,gear:1,rpm:C.idle,
  shiftCooldown:0,accel:0,latAccel:0,grip:0,slip:0,frontLoad:C.staticFront,frontGrip:0,rearGrip:0,frontTravel:.035,rearTravel:.035,frontTravelVelocity:0,rearTravelVelocity:0,verticalG:1,frontTemp:WARMER_TEMP,rearTemp:WARMER_TEMP,frontWear:0,rearWear:0,fuel:FUEL_CAPACITY,
- tc:0,abs:0,lossRisk:0,crashed:false,crashSide:1,slideTime:0,remount:0,grade:0,bank:0,roadHeight:0,surface:'asphalt',distance:0,elapsed:0,wheelAngle:0};
+ tc:0,abs:0,lossRisk:0,crashed:false,crashKind:'low-side',crashSpeed:0,crashSide:1,crashYaw:0,crashYawRate:0,rearSlide:0,priorRearDemand:0,slideTime:0,remount:0,grade:0,bank:0,roadHeight:0,surface:'asphalt',distance:0,elapsed:0,wheelAngle:0};
 }
 export function tyreBudget(longitudinal,lateral,load,mu=1){
  // Forces are expressed as equivalent accelerations on the combined bike/rider mass.
@@ -45,7 +46,7 @@ export function stepBike(s,input,dt,surface='asphalt'){
  s.elapsed+=dt;s.surface=type;s.grade=grade;s.bank=bank;s.roadHeight=env.height??0;
  const old=s.speed;
  if(s.crashed){
-  s.slideTime+=dt;s.throttle=damp(s.throttle,0,12,dt);s.brake=0;s.rearBrake=0;s.tc=0;s.abs=0;s.latAccel=0;
+  s.slideTime+=dt;updateCrashYaw(s,dt);s.throttle=damp(s.throttle,0,12,dt);s.brake=0;s.rearBrake=0;s.tc=0;s.abs=0;s.latAccel=0;
   s.lean=damp(s.lean,s.crashSide*1.49,8,dt);s.leanRate=0;s.steeringAngle=damp(s.steeringAngle,0,10,dt);
   s.accel=-Math.min(old/dt,C.gravity*(type==='asphalt'?.6:.43)+.002*old*old);s.speed=Math.max(0,old+s.accel*dt);
   s.rpm=damp(s.rpm,C.idle,7,dt);s.grip=0;s.frontSlipAngle=damp(s.frontSlipAngle,0,8,dt);s.rearSlipAngle=damp(s.rearSlipAngle,0,8,dt);s.frontGrip=0;s.rearGrip=0;s.slip=damp(s.slip,0,4,dt);
@@ -139,7 +140,8 @@ export function stepBike(s,input,dt,surface='asphalt'){
  const lateralDeficit=Math.max(0,Math.abs(requestedLat)-Math.abs(s.latAccel))/C.gravity;
  const risk=(Math.abs(s.lean)>.72&&s.speed>11&&Math.max(s.frontGrip,s.rearGrip)>1.13)?clamp((lateralDeficit-.24)*1.0,0,1.4):0;
  s.lossRisk=clamp(s.lossRisk+(risk>0?risk:-1.8)*dt,0,1);
- if(s.lossRisk>.7){s.crashed=true;s.crashSide=Math.sign(s.lean)||1;s.slideTime=0;}
+ if(updateRearSlide(s,r,f,dt))beginCrash(s,'high-side',-(Math.sign(s.lean)||1));
+ else if(s.lossRisk>.7)beginCrash(s,'low-side');
  move(s,old,dt);return s;
 }
 function conditionTyres(s,dt,surface,f,r){

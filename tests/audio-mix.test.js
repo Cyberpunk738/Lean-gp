@@ -13,3 +13,11 @@ test('opponent volume, panning and Doppler reflect relative motion',()=>{
  a.z=-200;assert.ok(relativeVoice(p,a).gain<close.gain);
  a.z=20;assert.ok(relativeVoice(p,a).doppler<1);
 });
+
+test('layered engine voices distinguish power, overrun, shift and crash scrape',()=>{
+ const b=createBike();b.rpm=14500;b.speed=60;b.throttle=1;b.gear=4;const power=engineMix(b);
+ b.throttle=0;const coast=engineMix(b);assert.ok(power.exhaustLoad>coast.exhaustLoad);assert.ok(coast.exhaustCoast>power.exhaustCoast);assert.ok(coast.overrun>power.overrun);
+ b.throttle=1;b.shiftCooldown=.1;assert.ok(engineMix(b).exhaustLoad<power.exhaustLoad);
+ b.crashed=true;assert.ok(engineMix(b).scrape>0);b.speed=0;assert.equal(engineMix(b).scrape,0);
+ assert.ok(power.mechanical>0&&power.whine>0&&Number.isFinite(power.whineFrequency));
+});

@@ -1,4 +1,5 @@
 import {nearest,roadAt} from './course.js';
+import {beginCrash} from './crash-dynamics.js';
 import {createBike,stepBike} from './physics.js';
 // Continuous corridor approximation for Alder's guardrails. Contact dissipates
 // speed and redirects the slide along the barrier; not rigid-body collision.
@@ -11,7 +12,7 @@ export function resolveTrackBoundary(course,before,bike,after){
  bike.x=x+seg.dz/seg.len*side*(limit-.12);bike.z=z-seg.dx/seg.len*side*(limit-.12);
  const tangent=seg.heading;const forward=Math.cos(bike.heading-tangent)>=0;
  bike.heading=Math.atan2(Math.sin(tangent+(forward?0:Math.PI)),Math.cos(tangent+(forward?0:Math.PI)));
- if(bike.speed>5&&!bike.crashed){bike.crashed=true;bike.crashSide=Math.sign(bike.lean)||side;bike.slideTime=0;bike.lossRisk=1;bike.speed*=.3;}
+ if(bike.speed>5&&!bike.crashed){beginCrash(bike,'impact',Math.sign(bike.lean)||side);bike.lossRisk=1;bike.speed*=.3;}
  else if(!bike.crashed)bike.speed=0;
  bike.latAccel=0;
  return true;

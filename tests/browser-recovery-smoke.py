@@ -14,10 +14,17 @@ new MutationObserver(()=>{const phase=document.getElementById('scene').dataset.r
 }).observe(document.getElementById('scene'),{attributes:true,attributeFilter:['data-remount']});
 window.fixtureCrash=()=>{
  window.fixturePhases.length=0;
- Object.assign(bike,routePointForTest(makeRoute(course),674,12),{crashed:true,speed:0,lean:1.49,gear:4,remount:0,fuel:11,distance:674,slideTime:5});
+ Object.assign(bike,routePointForTest(makeRoute(course),674,12),{crashed:true,crashKind:'low-side',crashSpeed:25,crashYaw:0,speed:0,lean:1.49,gear:4,remount:0,fuel:11,distance:674,slideTime:5});
+ recoveryElapsed=0;recoveryRequested=false;render.update(bike,0,true);hud();
+};
+window.fixtureHighSide=()=>{
+ window.fixturePhases.length=0;
+ Object.assign(bike,routePointForTest(makeRoute(course),674,0),{crashed:false,speed:14,lean:.8,gear:3,fuel:11,distance:674});
+ beginCrashForTest(bike,'high-side',-1);
  recoveryElapsed=0;recoveryRequested=false;render.update(bike,0,true);hud();
 };
 window.fixtureState=()=>({crashed:bike.crashed,gear:bike.gear,speed:bike.speed,fuel:bike.fuel,along:nearest(course,bike.x,bike.z).along,penalty:race?.player.penalty,remount:bike.remount});
+import {beginCrash as beginCrashForTest} from '/src/crash-dynamics.js';
 import {routePoint as routePointForTest} from '/src/race.js';
 """)
  page.route('**/src/main.js*',instrument)
@@ -38,6 +45,12 @@ import {routePoint as routePointForTest} from '/src/race.js';
  page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=90000)
  page.evaluate('fixtureCrash()');page.click('#reset');page.wait_for_function('!fixtureState().crashed',timeout=90000)
  assert page.locator('.map').is_visible()
+ page.evaluate('fixtureHighSide()')
+ assert page.locator('#scene').get_attribute('data-crash-kind')=='high-side'
+ page.wait_for_function('fixtureState().speed<.5',timeout=90000)
+ page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=90000)
+ assert page.evaluate('fixtureState().gear')==1
+ assert 'Lifting motorcycle' in page.evaluate('fixturePhases')
  page.keyboard.press('Escape');page.select_option('#mode','race');page.click('#begin')
  assert page.locator('.map').is_visible();page.wait_for_selector('#countdown',state='hidden',timeout=120000)
  page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=90000)
@@ -46,5 +59,5 @@ import {routePoint as routePointForTest} from '/src/race.js';
   page.set_viewport_size({'width':1366,'height':height});assert page.locator('.map').is_visible()
  page.screenshot(path='lean-race-minimap.png')
  assert not errors,errors
- print('Laptop minimap, automatic crash recovery, R recovery, button recovery, throttle after recovery and race recovery passed.')
+ print('Laptop minimap, automatic crash recovery, R recovery, button recovery, throttle after recovery and race recovery and high-side recovery passed.')
  b.close()

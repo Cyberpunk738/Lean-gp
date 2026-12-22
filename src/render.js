@@ -4,6 +4,7 @@ import { createEnvironment } from './environment.js';
 import { roadMaterial,createSky,scannedSurface } from './track-materials.js';
 import { loadRaceModels, mountRaceModels } from './models.js';
 import {chassisContact} from './suspension.js';
+import {fallFrame} from './crash-dynamics.js';
 import {remountFrame} from './remount.js';
 import {createPoseState,updatePose} from './rider-pose.js';
 import { clamp, damp } from './physics.js';
@@ -136,7 +137,7 @@ export function createRenderer(canvas){
    canvas.dataset.detailedOpponent=detailEntry?String(detailEntry.entry.id):'none';
    for(const o of opponents){
      const b=o.entry.bike;
-     o.root.setEnabled(o.entry.finish===null&&Math.hypot(b.x-player.x,b.z-player.z)<420);
+     const visible=o.entry.finish===null&&Math.hypot(b.x-player.x,b.z-player.z)<420;o.root.setEnabled(visible);if(!visible)continue;
      const road=activeCourse?roadAt(activeCourse,b.x,b.z,b.heading):{height:0,grade:0};const c=chassisContact(b.lean,road.bank??0,b.frontTravel,b.rearTravel);o.root.position.set(b.x,road.height+.008+(b.crashed?Math.max(.20,c.heave):c.heave),b.z);o.root.rotation.y=b.heading;o.root.rotation.x=-road.grade;
      if(o.bank){o.bank.rotation.z=-b.lean;o.bank.rotation.x=c.pitch;}o.model?.suspension(c.offset);
      for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;o.model?.spin(b.wheelAngle,b.steeringAngle);
@@ -248,18 +249,19 @@ export function createRenderer(canvas){
  let cameraMode=0;const poseState=createPoseState(),cameraTarget=new Vector3(0,1,5);
  function update(s,dt,instant=false){
  updatePose(poseState,s,dt,instant);
- const remount=s.crashed?remountFrame(s.remount??0,s.crashSide):null;
- const visualLean=remount?s.crashSide*Math.abs(s.lean)*(1-remount.lift):s.lean;
+ const fallen=s.crashed?remountFrame(s.remount??0,s.crashSide):null;
+ const remount=fallen&&!(s.remount>0)?fallFrame(s,fallen):fallen;
+ const visualLean=remount?s.lean*(1-remount.lift):s.lean;
  const road=activeCourse?roadAt(activeCourse,s.x,s.z,s.heading):{height:0,grade:0};const contact=chassisContact(visualLean,road.bank??0,s.frontTravel,s.rearTravel);
  const heave=.008+(s.crashed?Math.max(.20*(1-remount.lift),contact.heave):contact.heave);
- root.position.set(s.x,road.height+heave,s.z);root.rotation.y=s.heading;root.rotation.x=-road.grade;roll.rotation.z=-visualLean;roll.rotation.x=contact.pitch;
+ root.position.set(s.x,road.height+heave,s.z);root.rotation.y=s.heading;root.rotation.x=-road.grade;roll.rotation.z=-visualLean;roll.rotation.x=contact.pitch;roll.rotation.y=remount?(s.crashYaw??0)*(1-remount.lift):0;
  for(const {mesh,d} of contactShadows){
    const x=s.x+Math.sin(s.heading)*d,z=s.z+Math.cos(s.heading)*d,r=activeCourse?roadAt(activeCourse,x,z,s.heading):road;
    mesh.position.set(x,r.height+.011,z);mesh.rotation.set(-r.grade,s.heading,-(r.bank??0));mesh.setEnabled(!s.crashed||remount?.lift>.85);
  }
  riderShadow.setEnabled(!!remount&&remount.groundWeight>.15);if(remount){const x=s.x+Math.cos(s.heading)*remount.hip[0]+Math.sin(s.heading)*remount.hip[2],z=s.z-Math.sin(s.heading)*remount.hip[0]+Math.cos(s.heading)*remount.hip[2],r=activeCourse?roadAt(activeCourse,x,z,s.heading):road;riderShadow.position.set(x,r.height+.013-(r.surface==='grass'?.11:r.surface==='gravel'?.065:0),z);riderShadow.rotation.set(-r.grade,s.heading,-(r.bank??0));}
  canvas.dataset.riderLean=poseState.lean.toFixed(3);canvas.dataset.riderStance=poseState.stance.toFixed(3);
- canvas.dataset.remount=remount?(s.remount>0?remount.phase:'Fallen'):'riding';
+ canvas.dataset.crashKind=s.crashed?s.crashKind:'none';canvas.dataset.remount=remount?(s.remount>0?remount.phase:'Fallen'):'riding';
  if(remount){playerModel?.recovery(remount,root,heave,road.height-(road.surface==='grass'?.11:road.surface==='gravel'?.065:0));}
  else {playerModel?.ridingFrame();playerModel?.pose(poseState.lean,poseState.stance);}
  playerModel?.suspension(contact.offset);
