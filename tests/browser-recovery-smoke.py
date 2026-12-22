@@ -9,10 +9,10 @@ with sync_playwright() as p:
  def instrument(route):
   res=route.fetch();route.fulfill(response=res,body=res.text()+"""
 window.fixtureCrash=()=>{
- Object.assign(bike,routePointForTest(makeRoute(course),674,12),{crashed:true,speed:0,lean:1.49,gear:4,fuel:11,distance:674,slideTime:5});
- recoveryElapsed=0;hud();
+ Object.assign(bike,routePointForTest(makeRoute(course),674,12),{crashed:true,speed:0,lean:1.49,gear:4,remount:0,fuel:11,distance:674,slideTime:5});
+ recoveryElapsed=0;recoveryRequested=false;render.update(bike,0,true);hud();
 };
-window.fixtureState=()=>({crashed:bike.crashed,gear:bike.gear,speed:bike.speed,fuel:bike.fuel,along:nearest(course,bike.x,bike.z).along,penalty:race?.player.penalty});
+window.fixtureState=()=>({crashed:bike.crashed,gear:bike.gear,speed:bike.speed,fuel:bike.fuel,along:nearest(course,bike.x,bike.z).along,penalty:race?.player.penalty,remount:bike.remount});
 import {routePoint as routePointForTest} from '/src/race.js';
 """)
  page.route('**/src/main.js*',instrument)
@@ -23,15 +23,20 @@ import {routePoint as routePointForTest} from '/src/race.js';
  page.evaluate('fixtureCrash()')
  assert page.locator('#reset').inner_text()=='RECOVER'
  page.screenshot(path='lean-crash-recovery.png')
+ page.wait_for_function("document.getElementById('scene').dataset.remount==='Getting up'",timeout=90000)
+ page.wait_for_function('fixtureState().remount>1.6',timeout=90000)
+ page.screenshot(path='lean-rider-lifting.png')
+ page.wait_for_function('fixtureState().remount>3.1',timeout=90000)
+ page.screenshot(path='lean-rider-mounting.png')
  page.wait_for_function('!fixtureState().crashed',timeout=90000)
  state=page.evaluate('fixtureState()');assert state['gear']==1 and abs(state['along']-674)<5 and state['fuel']>10
  page.keyboard.down('w');page.wait_for_function('fixtureState().speed>2',timeout=45000);page.keyboard.up('w')
- page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=10000)
- page.evaluate('fixtureCrash()');page.click('#reset');page.wait_for_function('!fixtureState().crashed',timeout=10000)
+ page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=90000)
+ page.evaluate('fixtureCrash()');page.click('#reset');page.wait_for_function('!fixtureState().crashed',timeout=90000)
  assert page.locator('.map').is_visible()
  page.keyboard.press('Escape');page.select_option('#mode','race');page.click('#begin')
  assert page.locator('.map').is_visible();page.wait_for_selector('#countdown',state='hidden',timeout=120000)
- page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=10000)
+ page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=90000)
  assert page.evaluate('fixtureState().penalty')>=3
  for height in [540,640,768]:
   page.set_viewport_size({'width':1366,'height':height});assert page.locator('.map').is_visible()

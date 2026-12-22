@@ -8,9 +8,9 @@ export function poseWeights(lean,stance){
 }
 export function createPoseState(){return {lean:0,stance:0,pitch:0};}
 export function updatePose(state,bike,dt,instant=false){
- const lean=clamp(bike.lean/C.maxLean+.075*(bike.hangOff??0),-1,1);
- const tuck=clamp((bike.speed-15)/40,0,1)*(.45+.55*bike.throttle);
- const brake=clamp((bike.brake+.35*bike.rearBrake)*1.25,0,1)*clamp(bike.speed/6,0,1);
+ const lean=clamp(bike.lean/C.maxLean+.14*(bike.hangOff??0)+.028*bike.leanRate,-1,1);
+ const tuck=clamp((bike.speed-12)/45,0,1)*(.45+.55*bike.throttle);
+ const brake=clamp((bike.brake+.35*bike.rearBrake)*1.05+Math.max(0,-bike.accel/C.gravity)*.30,0,1)*clamp(bike.speed/6,0,1);
  const stance=clamp(brake-tuck*(1-brake),-1,1);
  // Visible chassis pitch is a small load-dependent approximation, not suspension physics.
  const pitch=clamp((bike.frontTravel-bike.rearTravel)/C.wheelbase*.85,-.036,.036);

@@ -45,6 +45,11 @@ export function trackScenery(course){
    add('building',p,12,5.6,9.8,2.8);
    add('roof',p,13,.36,10.2,5.7);
    add('window',at(s,-half-16.9),.18,1.35,8.4,4.1);
+   if(course.id==='alder'){
+    for(let j=0;j<5;j++)add('doorTrim',at(s-4.0+j*2,-half-16.76),.12,1.44,.08,4.1);
+    for(const y of [3.39,4.81])add('doorTrim',at(s,-half-16.76),.12,.07,8.55,y);
+    add('steel',at(s,-half-16.55),.22,.18,9.6,3.23);
+   }
    add('garage',at(s,-half-16.8),.2,2.5,7.6,1.25);
    if(course.id==='alder'){for(let j=0;j<5;j++)add('doorTrim',at(s-3.6+j*1.8,-half-16.65),.12,2.5,.055,1.25);add('doorTrim',at(s,-half-16.6),.13,.12,8.3,2.55);add('roofVent',at(s,-half-23),2.5,.75,1.6,6.2);}
    const g=at(s,half+20);
@@ -75,5 +80,5 @@ export function trackScenery(course){
    trees.push({x:p.x,z:p.z,y:roadAt(course,p.x,p.z).height,h:6+rand()*7,r:2.5+rand()*2,angle:rand()*Math.PI*2,tone:Math.floor(rand()*3)});
   }
  }
- for(const p of signs)p.y=roadAt(course,p.x,p.z,p.heading).height;return {boxes,trees,signs};
+ for(const p of signs){p.y=roadAt(course,p.x,p.z,p.heading).height;if(!p.gantry)add('post',p,.07,1.28,.07,.64);}return {boxes,trees,signs};
 }

@@ -15,9 +15,9 @@ export const damp=(x,t,k,dt)=>t+(x-t)*Math.exp(-k*dt);
 export function torque(rpm){for(let i=1;i<torqueCurve.length;i++){const [b,y]=torqueCurve[i],[a,x]=torqueCurve[i-1];if(rpm<=b)return x+(y-x)*clamp((rpm-a)/(b-a),0,1)}return 88}
 const SURFACE={asphalt:{mu:1,rolling:25},runoff:{mu:.82,rolling:40},gravel:{mu:.54,rolling:120},grass:{mu:.37,rolling:185}};
 export function createBike(spawn={x:0,z:0,heading:0}){
- return {...spawn,speed:0,lean:0,leanRate:0,steeringAngle:0,steer:0,hangOff:0,effectiveLean:0,tyreLat:0,throttle:0,brake:0,rearBrake:0,gear:1,rpm:C.idle,
+ return {...spawn,speed:0,lean:0,leanRate:0,steeringAngle:0,steer:0,hangOff:0,effectiveLean:0,tyreLat:0,frontSlipAngle:0,rearSlipAngle:0,brakeStandUp:0,throttle:0,brake:0,rearBrake:0,gear:1,rpm:C.idle,
  shiftCooldown:0,accel:0,latAccel:0,grip:0,slip:0,frontLoad:C.staticFront,frontGrip:0,rearGrip:0,frontTravel:.035,rearTravel:.035,frontTravelVelocity:0,rearTravelVelocity:0,verticalG:1,frontTemp:WARMER_TEMP,rearTemp:WARMER_TEMP,frontWear:0,rearWear:0,fuel:FUEL_CAPACITY,
- tc:0,abs:0,lossRisk:0,crashed:false,crashSide:1,slideTime:0,grade:0,bank:0,roadHeight:0,surface:'asphalt',distance:0,elapsed:0,wheelAngle:0};
+ tc:0,abs:0,lossRisk:0,crashed:false,crashSide:1,slideTime:0,remount:0,grade:0,bank:0,roadHeight:0,surface:'asphalt',distance:0,elapsed:0,wheelAngle:0};
 }
 export function tyreBudget(longitudinal,lateral,load,mu=1){
  // Forces are expressed as equivalent accelerations on the combined bike/rider mass.
@@ -48,7 +48,7 @@ export function stepBike(s,input,dt,surface='asphalt'){
   s.slideTime+=dt;s.throttle=damp(s.throttle,0,12,dt);s.brake=0;s.rearBrake=0;s.tc=0;s.abs=0;s.latAccel=0;
   s.lean=damp(s.lean,s.crashSide*1.49,8,dt);s.leanRate=0;s.steeringAngle=damp(s.steeringAngle,0,10,dt);
   s.accel=-Math.min(old/dt,C.gravity*(type==='asphalt'?.6:.43)+.002*old*old);s.speed=Math.max(0,old+s.accel*dt);
-  s.rpm=damp(s.rpm,C.idle,7,dt);s.grip=0;s.frontGrip=0;s.rearGrip=0;s.slip=damp(s.slip,0,4,dt);
+  s.rpm=damp(s.rpm,C.idle,7,dt);s.grip=0;s.frontSlipAngle=damp(s.frontSlipAngle,0,8,dt);s.rearSlipAngle=damp(s.rearSlipAngle,0,8,dt);s.frontGrip=0;s.rearGrip=0;s.slip=damp(s.slip,0,4,dt);
   conditionTyres(s,dt,type,0,0);s.fuel=burnFuel(s.fuel,0,dt);move(s,old,dt);return s;
  }
  s.shiftCooldown=Math.max(0,s.shiftCooldown-dt);
@@ -81,8 +81,12 @@ export function stepBike(s,input,dt,surface='asphalt'){
  const hangTarget=s.steer*clamp((s.speed-7)/18,0,1);
  s.hangOff=damp(s.hangOff,hangTarget,5.5,dt);
  const bodyAngle=Math.atan(.058*s.hangOff/C.cgHeight);
- const leanTarget=s.steer*C.maxLean*clamp(s.speed/7,0,1)-bodyAngle;
- const omega=8.5;
+ // Front braking generates a small stand-up tendency through the tyre's
+ // contact geometry. The rider can counter it by maintaining turn input.
+ const standTarget=Math.sign(s.lean)*Math.min(.13,Math.abs(s.lean)*.16)*s.brake*mix;
+ s.brakeStandUp=damp(s.brakeStandUp,standTarget,8,dt);
+ const leanTarget=s.steer*C.maxLean*clamp(s.speed/7,0,1)-bodyAngle-s.brakeStandUp;
+ const omega=8.5*(.86+.14*clamp(s.speed/20,0,1));
  s.leanRate+=(omega*omega*(leanTarget-s.lean)-2*omega*s.leanRate)*dt;
  s.leanRate=clamp(s.leanRate,-2.6,2.6);
  s.lean=clamp(s.lean+s.leanRate*dt,-C.maxLean,C.maxLean);
@@ -107,6 +111,11 @@ export function stepBike(s,input,dt,surface='asphalt'){
  }
  s.frontLoad=damp(s.frontLoad,normal,18,dt);
  s.frontGrip=f.demand;s.rearGrip=r.demand;
+ // Equivalent tyre slip-angle estimates from load-sensitive cornering
+ // stiffness. These are derived from contact force, not a full tyre carcass.
+ const slipAngle=(contact,load)=>Math.atan2(contact.lateral,Math.max(.9,72*load));
+ s.frontSlipAngle=damp(s.frontSlipAngle,s.speed>2?slipAngle(f,normal):0,16,dt);
+ s.rearSlipAngle=damp(s.rearSlipAngle,s.speed>2?slipAngle(r,1-normal):0,16,dt);
  // Aggregate force demand is a useful surface comparison; individual contact
  // demands remain separately exposed (a lightly loaded rear may saturate first).
  const reqLong=driveAccel-frontBrake-rearBrake-engineBrake;

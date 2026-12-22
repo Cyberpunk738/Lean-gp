@@ -145,13 +145,33 @@ for o in list(bpy.context.scene.objects):
    if abs(c.x)>.23 and c.z>.34:p.material_index=1
  elif 'Skin' in old or 'Eye' in old or 'Teeth' in old:setmat(o,skin)
  else:setmat(o,boots)
-# Record the nine hand/peg-constrained samples before reparenting.
-for frame,(lean,stance) in enumerate(poses,1):
- pose(lean,stance)
+# Recovery poses use the same rig, in source world coordinates. Keep hips at
+# the mounting origin; the runtime moves the detached rider through the sequence.
+def recovery_pose(kind):
+ for b in arm.pose.bones:b.matrix_basis.identity()
+ bpy.context.view_layer.update()
+ crouch=kind=='crouch'
+ aim('Hips',(0,-.16 if crouch else -.04,1))
+ for k in ['Spine','Spine1','Spine2']:aim(k,(0,-.75 if crouch else -.12,1))
+ aim('Neck',(0,-.08,1));aim('Head',(0,-.04,1))
+ for limb,sgn in [('Left',1),('Right',-1)]:
+  aim(limb+'Shoulder',(sgn,-.12,-.08))
+  ik(limb+'Arm',limb+'ForeArm',hip+Vector((sgn*.46,-.7 if crouch else -.48,.05 if crouch else .13)),(sgn*.6,.1,-1))
+  aim(limb+'Hand',(0,-.8,-.3))
+  swing=(kind=='swing-left' and sgn==1) or (kind=='swing-right' and sgn==-1)
+  foot=Vector((sgn*.29,.05,-1.48))
+  if crouch:foot=Vector((sgn*.42,.15,-1.05))
+  if swing:foot=Vector((sgn*.86,.22,-.28))
+  ik(limb+'UpLeg',limb+'Leg',hip+foot,(sgn*.3,-1,.08))
+  aim(limb+'Foot',(0,-1,-.17))
+# Record the nine riding samples and four recovery samples before reparenting.
+for frame,sample in enumerate(poses+['crouch','stand','swing-left','swing-right'],1):
+ if isinstance(sample,str):recovery_pose(sample)
+ else:pose(*sample)
  for b in arm.pose.bones:
   b.rotation_mode='QUATERNION'
   b.keyframe_insert('location',frame=frame);b.keyframe_insert('rotation_quaternion',frame=frame);b.keyframe_insert('scale',frame=frame)
-bpy.context.scene.frame_start=1;bpy.context.scene.frame_end=len(poses);bpy.context.scene.frame_set(1)
+bpy.context.scene.frame_start=1;bpy.context.scene.frame_end=len(poses)+4;bpy.context.scene.frame_set(1)
 # Move the entire hierarchy as one unit, preserving skin matrices.
 parent=bpy.data.objects.new('RiderMount',None);bpy.context.collection.objects.link(parent)
 for o in list(bpy.context.scene.objects):

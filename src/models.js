@@ -23,7 +23,9 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
   const m=(ai?assets.opponent:assets.bike).instantiateModelsToScene(n=>prefix+n,true,{doNotInstantiate:true});
   const r=ai?{rootNodes:[],animationGroups:[],skeletons:[]}:assets.rider.instantiateModelsToScene(n=>prefix+n,false,{doNotInstantiate:true});
   const roots=[...m.rootNodes,...r.rootNodes];
-  const facing=new TransformNode(prefix+'forward',parent.getScene());facing.parent=parent;facing.rotation.y=Math.PI;roots.forEach(n=>n.parent=facing);
+  const facing=new TransformNode(prefix+'forward',parent.getScene());facing.parent=parent;facing.rotation.y=Math.PI;m.rootNodes.forEach(n=>n.parent=facing);
+  const riderFrame=new TransformNode(prefix+'independent rider',parent.getScene());riderFrame.parent=parent;riderFrame.rotation.y=Math.PI;
+  r.rootNodes.forEach(n=>n.parent=riderFrame);
   const nodes=roots.flatMap(n=>[n,...n.getDescendants()]);
   const wheels=['wheel_rear','wheel_front'].map(k=>nodes.find(n=>n.name===prefix+k));
   if(wheels.some(n=>!n))throw new Error('Incomplete wheel hierarchy');
@@ -35,7 +37,7 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
   for(const group of r.animationGroups){
     for(const {animation,target} of group.targetedAnimations){
       const property=animation.targetProperty;
-      const samples=Array.from({length:9},(_,i)=>animation.evaluate(group.from+(group.to-group.from)*i/8).clone());
+      const samples=Array.from({length:13},(_,i)=>animation.evaluate(group.from+(group.to-group.from)*i/12).clone());
       const neutral=samples[0];
       target[property].copyFrom(neutral);
       const quaternion=neutral instanceof Quaternion;
@@ -43,8 +45,11 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
     }
   }
   function pose(lean,stance){
-    // Restrict upright braking envelope to keep both wrists within anatomical reach.
-    const weights=poseWeights(lean,stance>0?stance*.28:stance);
+    applyPose(poseWeights(lean,stance>0?stance*.28:stance));
+  }
+  function applyPose(weights){
+    weights=weights.filter(([,w])=>w>1e-7);
+    if(!weights.length)return;
     for(const {target,property,samples,quaternion} of tracks){
       let x=0,y=0,z=0,w=0;
       const ref=samples[weights[0][0]];
@@ -60,6 +65,40 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
   // Keep blended joint lengths but correct wrist/ankle contact in the moving
   // chassis frame. Neutral authored targets are calibrated from the same rig.
   const pos=n=>{n.computeWorldMatrix(true);return n.getAbsolutePosition().clone();};
+  const hips=nodes.find(n=>n.name.startsWith(prefix+'mixamorig:Hips_'));
+  const hipLocal=hips?Vector3.TransformCoordinates(pos(hips),riderFrame.computeWorldMatrix(true).clone().invert()):null;
+  function ridingFrame(){
+    if(riderFrame.parent!==facing.parent)riderFrame.parent=facing.parent;
+    riderFrame.position.setAll(0);riderFrame.rotationQuaternion=Quaternion.RotationYawPitchRoll(Math.PI,0,0);
+  }
+  function recovery(frame,root,heave,groundHeight){
+    if(!hipLocal)return;
+    riderFrame.parent=root;
+    const q=Quaternion.RotationAxis(Vector3.Forward(),-frame.roll).multiply(Quaternion.RotationYawPitchRoll(Math.PI,0,0));
+    riderFrame.rotationQuaternion=q;
+    const hip=new Vector3(frame.hip[0],frame.hip[1]-heave,frame.hip[2]);
+    riderFrame.position.copyFrom(hip.subtract(hipLocal.applyRotationQuaternion(q)));
+    applyPose(frame.weights);
+    // A small vertical correction anchors the lowest boot during the lift.
+    // Fade it out as the rider's weight transfers onto the saddle.
+    const ankles=nodes.filter(n=>/mixamorig:(Left|Right)Foot_/.test(n.name));
+    if(frame.groundWeight>0&&ankles.length){
+      const low=Math.min(...ankles.map(n=>pos(n).y));
+      riderFrame.position.y+=Math.max(-.18,Math.min(.18,groundHeight+.095-low))*frame.groundWeight;
+    }
+    // Guide the nearer hand toward the actual moving handlebar during lift.
+    // Reach-limited IK prevents overstretching the arm.
+    if(frame.gripWeight>0){
+      const world=facing.computeWorldMatrix(true);
+      const hands=joints.filter(j=>j.hand).map(j=>({j,goal:Vector3.TransformCoordinates(j.target,world)}));
+      hands.sort((a,b)=>Vector3.Distance(pos(a.j.chain[2]),a.goal)-Vector3.Distance(pos(b.j.chain[2]),b.goal));
+      const h=hands[0];if(h){
+       const [a,b,c]=h.j.chain,goal=Vector3.Lerp(pos(c),h.goal,frame.gripWeight);
+       const solved=solveLimb(pos(a).asArray(),pos(b).asArray(),pos(c).asArray(),goal.asArray());
+       aim(a,b,Vector3.FromArray(solved.joint));aim(b,c,Vector3.FromArray(solved.end));
+      }
+    }
+  }
   const joints=[];
   if(!ai){
     const lookup=k=>nodes.find(n=>n.name.startsWith(prefix+'mixamorig:'+k+'_'));
@@ -106,13 +145,13 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
   return {
     spin(angle,steer=0){wheels.forEach((w,i)=>{const steerQ=Quaternion.RotationAxis(Vector3.Up(),i===1?-steer:0);w.rotationQuaternion=originals[i].multiply(steerQ).multiply(Quaternion.RotationAxis(Vector3.Right(),angle));});},
     suspension(offset){wheels.forEach((w,i)=>{const o=i===0?offset.rear:offset.front;w.position.copyFrom(wheelOrigins[i]);w.position.y+=o.y;w.position.z-=o.z;});},
-    setEnabled(enabled){facing.setEnabled(enabled);},reparent(parent){facing.parent=parent;},setColor(color){if(paint)paint.albedoColor=Color3.FromHexString(color).toLinearSpace();},
+    setEnabled(enabled){facing.setEnabled(enabled);riderFrame.setEnabled(enabled);},reparent(parent){facing.parent=parent;riderFrame.parent=parent;},setColor(color){if(paint)paint.albedoColor=Color3.FromHexString(color).toLinearSpace();},
     headLocation(){const n=nodes.find(n=>n.name.startsWith(prefix+"mixamorig:Head_"));return n?pos(n):null;},
-    pose, lockContacts, poseTracks:tracks.length, contactChains:joints.length,
+    pose, recovery, ridingFrame, lockContacts, poseTracks:tracks.length, contactChains:joints.length,
     dispose(){
       if(shadow)for(const n of nodes)if(n.getTotalVertices?.()>0)shadow.removeShadowCaster(n);
       [...m.animationGroups,...r.animationGroups].forEach(g=>g.dispose());
-      facing.dispose(false,false);
+      facing.dispose(false,false);riderFrame.dispose(false,false);
       for(const mat of bikeMaterials)mat.dispose(false,false);
       [...m.skeletons,...r.skeletons].forEach(s=>s.dispose());
     }
