@@ -1,5 +1,5 @@
-import {roadAt} from './course.js';
-import {stepBike} from './physics.js';
+import {nearest,roadAt} from './course.js';
+import {createBike,stepBike} from './physics.js';
 // Continuous corridor approximation for Alder's guardrails. Contact dissipates
 // speed and redirects the slide along the barrier; not rigid-body collision.
 export function resolveTrackBoundary(course,before,bike,after){
@@ -25,4 +25,23 @@ export function stepOnCourse(bike,input,dt,course){
   bike.roadHeight=safe.height;bike.grade=safe.grade;bike.bank=safe.bank;
  }else{bike.roadHeight=after.height;bike.grade=after.grade;bike.bank=after.bank;}
  return bike;
+}
+
+// Reset physical pose on the closest piece of asphalt without advancing lap
+// progress or refreshing consumables. Prefer a shoulder away from the racing line.
+export function recoverBike(course,bike,traffic=[]){
+ const n=nearest(course,bike.x,bike.z),seg=course.segments.find(s=>s.index===n.index);
+ const side=Math.sign(n.lateral)||1,edge=Math.max(0,course.width/2-2);
+ const x=seg.a.x+seg.dx*n.t,z=seg.a.z+seg.dz*n.t;
+ const candidates=[side*edge,-side*edge,0].map(l=>({x:x+seg.dz/seg.len*l,z:z-seg.dx/seg.len*l,heading:seg.heading}));
+ const p=candidates.find(p=>roadAt(course,p.x,p.z,p.heading).surface==='asphalt'&&traffic.every(o=>Math.hypot(o.x-p.x,o.z-p.z)>5));
+ if(!p)return false;
+ const saved=Object.fromEntries(['fuel','frontTemp','rearTemp','frontWear','rearWear','distance','elapsed'].map(k=>[k,bike[k]]));
+ const road=roadAt(course,p.x,p.z,p.heading);
+ Object.assign(bike,createBike(p),saved,{roadHeight:road.height,grade:road.grade,bank:road.bank,surface:road.surface});
+ return true;
+}
+export const RECOVERY_DELAY=2;
+export function recoveryClock(bike,elapsed,dt){
+ return bike.crashed&&bike.speed<.5?Math.min(RECOVERY_DELAY,elapsed+dt):0;
 }

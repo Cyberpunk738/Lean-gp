@@ -31,3 +31,22 @@ main[data-session="race"] .dashboard,main[data-session="time"] .dashboard{backgr
 
 #qualifyingResults{margin:0 0 16px;border-bottom:1px solid #45505255;font-variant-numeric:tabular-nums}
 #qualifyingResults .rank-row{font-size:13px;padding:6px 0}
+
+/* Compact persistent HUD for laptop browser viewports. The map must not disappear
+   at 750px (including browser chrome) in any driving mode. */
+.map{display:block;z-index:1}
+.map canvas{width:220px;height:auto}
+main:has(.race-hud:not([hidden])) .map{display:block;top:18px;bottom:auto;left:50%;transform:translateX(-50%);padding:8px 10px}
+main:has(.race-hud:not([hidden])) .map canvas{width:148px}
+main:has(.race-hud:not([hidden])) #countdown{top:34%}
+@media(max-height:750px){
+ .map{display:block;bottom:15px;left:26px;padding:8px 10px}
+ .map canvas{width:180px}
+ main:has(.race-hud:not([hidden])) .map canvas{width:132px}
+}
+@media(max-height:570px){
+ .map{display:block;bottom:8px;left:12px;padding:6px 8px}
+ .map canvas{width:145px}
+ main:has(.race-hud:not([hidden])) .map{top:8px}
+ main:has(.race-hud:not([hidden])) .map canvas{width:112px}
+}

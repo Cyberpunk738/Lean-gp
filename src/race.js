@@ -1,5 +1,5 @@
 import { C, clamp, createBike, stepBike } from './physics.js';
-import {stepOnCourse} from './course-physics.js';
+import {recoverBike,stepOnCourse} from './course-physics.js';
 import { nearest, roadAt } from './course.js';
 export const riders=[
  {name:'PLAYER',number:7,team:'Vortex',color:'#c93132'},
@@ -113,8 +113,12 @@ export function updateProgress(r,e,dt){
  if(!onTrack){e.offTime+=dt;if(e.offTime>1.4){e.penalty+=1;e.offTime=0;e.valid=false}}else e.offTime=0;
 }
 export function resetEntrant(r,e){
+ if(e.bike.crashed&&e.kind==='player'){
+  if(!recoverBike(r.course,e.bike,r.entrants.filter(o=>o!==e&&o.finish===null).map(o=>o.bike)))return false;
+  e.lastAlong=nearest(r.course,e.bike.x,e.bike.z).along;e.passLane=null;e.passTime=0;e.pathLane=e.lane*.65;e.penalty+=3;e.valid=false;e.offTime=0;return true;
+ }
  const n=nearest(r.course,e.bike.x,e.bike.z);
- const p=routePoint(r.route,n.along);const condition=Object.fromEntries(['fuel','frontTemp','rearTemp','frontWear','rearWear'].map(k=>[k,e.bike[k]]));Object.assign(e.bike,createBike(p),condition);e.lastAlong=n.along;e.passLane=null;e.passTime=0;e.pathLane=e.lane*.65;e.penalty+=3;e.valid=false;e.offTime=0;
+ const p=routePoint(r.route,n.along);const condition=Object.fromEntries(['fuel','frontTemp','rearTemp','frontWear','rearWear'].map(k=>[k,e.bike[k]]));Object.assign(e.bike,createBike(p),condition);e.lastAlong=n.along;e.passLane=null;e.passTime=0;e.pathLane=e.lane*.65;e.penalty+=3;e.valid=false;e.offTime=0;return true;
 }
 export function standings(r){return [...r.entrants].sort((a,b)=>a.finish!==null&&b.finish!==null?a.finish-b.finish:a.finish!==null?-1:b.finish!==null?1:b.lap-a.lap||b.progress-a.progress)}
 export function stepRace(r,input,dt){

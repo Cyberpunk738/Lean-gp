@@ -1,5 +1,5 @@
 import './style.css';
-import {stepOnCourse} from './course-physics.js';
+import {stepOnCourse,recoverBike,recoveryClock,RECOVERY_DELAY} from './course-physics.js';
 import { createBike, stepBike, FixedStepper, C, clamp } from './physics.js';
 import { createCourse, roadAt, nearest } from './course.js';
 import { createRenderer } from './render.js';
@@ -11,14 +11,29 @@ const $=id=>document.getElementById(id);
 const audio=createAudio();$('audio').onclick=()=>{$('audio').textContent=audio.toggle()?'SOUND ON':'SOUND OFF'};
 const render=createRenderer($('scene')),stepper=new FixedStepper(), keys=new Set();
 let course=createCourse('straight'),bike=createBike(course.spawn),running=false,auto=true,shift=0,zero=null,stop=null,brakeStart=null,launchStart=null,brakingTest=false,clock=performance.now();
+let recoveryElapsed=0;
 let weekend=null,padIndex=null,padState=readGamepad(null);
 let lastSpeed=0,lastHud=0,race=null,mode='practice',bestRecorded=null,sessionStarted=false,lastStandings='';
 try{const pref=localStorage.getItem('lean-quality');if(['performance','balanced','quality'].includes(pref))$('quality').value=pref}catch{}
 render.setQuality($('quality').value);$('quality').onchange=()=>{render.setQuality($('quality').value);try{localStorage.setItem('lean-quality',$('quality').value)}catch{}};
 function formatTime(seconds){if(seconds===null||!Number.isFinite(seconds))return '—';const ms=Math.round(seconds*1000),m=Math.floor(ms/60000),s=(ms%60000/1000).toFixed(3).padStart(6,'0');return m+':'+s}
 function getRecord(){try{const n=Number(localStorage.getItem('lean-v12-best-'+course.id));return n>0?n:null}catch{return null}}
-function reset(){if(race&&race.phase==='racing'){resetEntrant(race,race.player);keys.clear();shift=0;return}if(race){bike=race.player.bike;return}bike=createBike(course.spawn);stepper.acc=0;keys.clear();shift=0;zero=stop=brakeStart=launchStart=null;brakingTest=false;lastSpeed=0;render.update(bike,0,true);hud()}
-function setCourse(id){race=null;render.setOpponents([]);course=createCourse(id);render.setCourse(course);$('courseName').textContent=course.name;$('courseDescription').textContent=course.description;reset()}
+function reset(forceRestart=false,fromTick=false){
+ if(!forceRestart&&race&&race.phase==='racing'){
+  if(!resetEntrant(race,race.player))return false;
+ }else if(!forceRestart&&race){return false}
+ else if(!forceRestart&&running&&(bike.crashed||nearest(course,bike.x,bike.z).distance>course.width/2+2)){
+  if(!recoverBike(course,bike))return false;
+ }else{
+  bike=createBike(course.spawn);zero=stop=brakeStart=launchStart=null;brakingTest=false;lastSpeed=0;
+ }
+ recoveryElapsed=0;if(!fromTick)stepper.acc=0;keys.clear();shift=0;render.update(bike,0,true);hud();return true;
+}
+function setCourse(id){race=null;render.setOpponents([]);course=createCourse(id);render.setCourse(course);$('courseName').textContent=course.name;$('courseDescription').textContent=course.description;reset(true)}
+function updateRecovery(dt){
+ recoveryElapsed=recoveryClock(bike,recoveryElapsed,dt);
+ if(recoveryElapsed>=RECOVERY_DELAY)reset(false,true);
+}
 function menu(){running=false;keys.clear();shift=0;$('menuTitle').textContent=sessionStarted?'Session paused.':'Race the line.';$('resume').hidden=!sessionStarted||race?.phase==='finished';$('results').classList.add('hidden');$('countdown').hidden=true;$('start').classList.remove('hidden')}
 function menuPreview(){const draft=createCourse($('layout').value),route=makeRoute(draft),c=$('previewMap'),ctx=c.getContext('2d');
  const w=c.width,h=c.height,xs=draft.pts.map(p=>p.x),zs=draft.pts.map(p=>p.z),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs),scale=Math.min((w-45)/Math.max(1,maxX-minX),(h-45)/Math.max(1,maxZ-minZ));
@@ -30,13 +45,13 @@ $('resultsMenu').onclick=menu;
 $('startRace').onclick=()=>{
  if(!weekend?.grid)return;
  mode='race';document.querySelector('main').dataset.session=mode;$('sessionHeading').textContent='QUICK RACE';
- race=createRace(course,{mode,laps:weekend.laps,difficulty:weekend.difficulty,gridOrder:weekend.grid});bike=race.player.bike;lastStandings='';stepper.acc=0;keys.clear();shift=0;
+ recoveryElapsed=0;race=createRace(course,{mode,laps:weekend.laps,difficulty:weekend.difficulty,gridOrder:weekend.grid});bike=race.player.bike;lastStandings='';stepper.acc=0;keys.clear();shift=0;
  render.setOpponents(race.entrants.slice(1));render.update(bike,0,true);$('results').classList.add('hidden');$('startRace').hidden=true;$('qualifyingResults').hidden=true;running=true;hud();$('scene').focus();
 };
 $('resume').onclick=()=>{running=true;keys.clear();$('start').classList.add('hidden');$('scene').focus()};
 $('begin').onclick=()=>{audio.start();mode=$('mode').value;weekend=mode==='qualifying'?{laps:Number($('laps').value),difficulty:$('difficulty').value,grid:null}:null;$('startRace').hidden=true;$('qualifyingResults').hidden=true;document.querySelector('main').dataset.session=mode;$('sessionHeading').textContent=mode==='race'?'QUICK RACE':mode==='time'?'TIME TRIAL':mode==='qualifying'?'QUALIFYING':'TEST SESSION';$('metricsPanel').hidden=mode!=='practice';$('telemetry').textContent=mode==='practice'?'DATA ON':'DATA OFF';lastStandings='';setCourse($('layout').value);if(mode!=='practice'){race=createRace(course,{mode,laps:Number($('laps').value),difficulty:$('difficulty').value});bike=race.player.bike;bestRecorded=getRecord();render.setOpponents(race.entrants.slice(1));render.update(bike,0,true)}$('raceHud').hidden=!race;$('start').classList.add('hidden');$('results').classList.add('hidden');running=true;sessionStarted=true;hud();$('scene').focus()};
 $('telemetry').onclick=()=>{$('metricsPanel').hidden=!$('metricsPanel').hidden;$('telemetry').textContent=$('metricsPanel').hidden?'DATA OFF':'DATA ON'};
-$('menu').onclick=menu;$('reset').onclick=reset;$('auto').onclick=()=>{auto=!auto;$('auto').textContent=auto?'AUTO':'MANUAL';$('trans').textContent=auto?'AUTO':'MANUAL'};
+$('menu').onclick=menu;$('reset').onclick=()=>reset();$('auto').onclick=()=>{auto=!auto;$('auto').textContent=auto?'AUTO':'MANUAL';$('trans').textContent=auto?'AUTO':'MANUAL'};
 $('camera').onclick=()=>{const mode=render.toggleCamera();$('camera').textContent=mode;render.update(bike,0,true)};
 const handled=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyE','KeyC','KeyT','KeyR','Escape']);
 window.addEventListener('keydown',e=>{if(!running&&e.code!=='Escape')return;if(handled.has(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='KeyQ'&&!auto)shift=-1;if(e.code==='KeyE'&&!auto)shift=1;if(e.code==='KeyR')reset();if(e.code==='KeyC')$('camera').click();if(e.code==='KeyT')$('telemetry').click();if(e.code==='Escape')menu()});
@@ -64,7 +79,7 @@ function getInput(){
 function tick(dt){
  const input=getInput();const before=bike.speed;
  if(race){
-   stepRace(race,input,dt);shift=0;
+   stepRace(race,input,dt);shift=0;updateRecovery(dt);
    if(mode==='time'&&race.player.bestLap!==null&&(bestRecorded===null||race.player.bestLap<bestRecorded)){bestRecorded=race.player.bestLap;try{localStorage.setItem('lean-v12-best-'+course.id,String(bestRecorded))}catch{}}
    if(race.phase==='finished'){running=false;
     if(mode==='qualifying'){
@@ -81,7 +96,7 @@ function tick(dt){
    return;
  }
  if(launchStart===null&&input.throttle>.05&&before<.1)launchStart=bike.elapsed;
- stepOnCourse(bike,input,dt,course);shift=0;
+ stepOnCourse(bike,input,dt,course);shift=0;updateRecovery(dt);
  if(zero===null&&before<100/3.6&&bike.speed>=100/3.6)zero=bike.elapsed-(launchStart??0);
  if(input.brake>.5&&before>=100/3.6&&bike.speed<100/3.6){brakeStart=bike.distance;brakingTest=true}
  if(brakingTest&&input.brake<.5){brakingTest=false;brakeStart=null}
@@ -93,6 +108,7 @@ function map(){
  const xs=course.pts.map(p=>p.x),zs=course.pts.map(p=>p.z),minX=Math.min(...xs)-30,maxX=Math.max(...xs)+30,minZ=Math.min(...zs)-30,maxZ=Math.max(...zs)+30;
  const scale=Math.min((w-16)/(maxX-minX),(h-16)/(maxZ-minZ));const X=x=>w/2+(x-(minX+maxX)/2)*scale,Z=z=>h/2-(z-(minZ+maxZ)/2)*scale;
  ctx.beginPath();course.pts.forEach((p,i)=>i?ctx.lineTo(X(p.x),Z(p.z)):ctx.moveTo(X(p.x),Z(p.z)));ctx.strokeStyle='#858e90';ctx.lineWidth=4;ctx.lineJoin='round';ctx.stroke();
+ const start=course.pts[0],heading=course.segments[0].heading;ctx.save();ctx.translate(X(start.x),Z(start.z));ctx.rotate(heading);ctx.strokeStyle='#f4f6f5';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-6,0);ctx.lineTo(6,0);ctx.stroke();ctx.restore();
  if(race)for(const e of race.entrants.slice(1)){if(e.finish!==null)continue;ctx.beginPath();ctx.arc(clamp(X(e.bike.x),5,w-5),clamp(Z(e.bike.z),5,h-5),3,0,Math.PI*2);ctx.fillStyle=e.color;ctx.fill()}
  ctx.save();ctx.translate(clamp(X(bike.x),5,w-5),clamp(Z(bike.z),5,h-5));ctx.rotate(bike.heading);ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(-4,4);ctx.lineTo(4,4);ctx.closePath();ctx.fillStyle='#c6eb56';ctx.fill();ctx.restore();
 }
@@ -110,7 +126,7 @@ function hud(){
   const standingsKey=mode==='race'?rank.map(e=>[e.id,e.lap,e.finish!==null].join(':')).join('|'):'';if(standingsKey!==lastStandings){lastStandings=standingsKey;$('standings').replaceChildren(...(mode==='race'?rank.map((e,i)=>{const row=document.createElement('div');row.className='rank-row'+(e.id===0?' player':'');const name=document.createElement('span');name.textContent=(i+1)+'  '+e.name;const l=document.createElement('span');l.textContent=e.finish!==null?'FIN':('L'+(e.lap+1));row.append(name,l);return row}):[]));}
   $('countdown').hidden=!running||race.phase!=='grid';$('countdown').textContent=Math.ceil(race.countdown);
  }
- const off=nearest(course,b.x,b.z).distance>course.width/2+5;const grip=Math.max(b.frontGrip,b.rearGrip)>1.03;$('notice').textContent=b.crashed?'LOW-SIDE · Press R to recover.':off?'OFF COURSE · Reduced grip. Press R to reset.':grip?'TRACTION LIMIT · Ease throttle, brake or lean.':'';$('notice').style.display=running&&(off||grip||b.crashed)?'block':'none';map();
+ $('reset').textContent=b.crashed?'RECOVER':'RESET';const off=nearest(course,b.x,b.z).distance>course.width/2+5;const grip=Math.max(b.frontGrip,b.rearGrip)>1.03;$('notice').textContent=b.crashed?(b.speed>=.5?'LOW-SIDE · Slowing down · R to recover':recoveryElapsed>=RECOVERY_DELAY?'WAITING FOR CLEAR TRACK · R to retry':'LOW-SIDE · Auto-recovery in '+Math.ceil(RECOVERY_DELAY-recoveryElapsed)+'s · R now'):off?'OFF COURSE · Reduced grip. Press R to reset.':grip?'TRACTION LIMIT · Ease throttle, brake or lean.':'';$('notice').style.display=running&&(off||grip||b.crashed)?'block':'none';map();
 }
 setCourse('straight');menuPreview();
 render.engine.runRenderLoop(()=>{const now=performance.now(),frame=(now-clock)/1000,dt=Math.min(.1,frame);clock=now;

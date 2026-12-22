@@ -1,0 +1,41 @@
+"""Vite dev integration test: inject crash test fixture into the real game module."""
+import os
+from playwright.sync_api import sync_playwright
+base=os.environ.get('LEAN_DEV_URL','http://127.0.0.1:5173')
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),headless=True,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+ page=b.new_page(viewport={'width':1366,'height':640});errors=[]
+ page.on('pageerror',lambda e:errors.append(str(e)))
+ def instrument(route):
+  res=route.fetch();route.fulfill(response=res,body=res.text()+"""
+window.fixtureCrash=()=>{
+ Object.assign(bike,routePointForTest(makeRoute(course),674,12),{crashed:true,speed:0,lean:1.49,gear:4,fuel:11,distance:674,slideTime:5});
+ recoveryElapsed=0;hud();
+};
+window.fixtureState=()=>({crashed:bike.crashed,gear:bike.gear,speed:bike.speed,fuel:bike.fuel,along:nearest(course,bike.x,bike.z).along,penalty:race?.player.penalty});
+import {routePoint as routePointForTest} from '/src/race.js';
+""")
+ page.route('**/src/main.js*',instrument)
+ page.goto(base+'/',wait_until='networkidle')
+ page.wait_for_selector('#scene[data-models="ready"]',state='attached',timeout=90000)
+ page.select_option('#quality','performance');page.select_option('#layout','alder');page.click('#begin')
+ assert page.locator('.map').is_visible()
+ page.evaluate('fixtureCrash()')
+ assert page.locator('#reset').inner_text()=='RECOVER'
+ page.screenshot(path='lean-crash-recovery.png')
+ page.wait_for_function('!fixtureState().crashed',timeout=90000)
+ state=page.evaluate('fixtureState()');assert state['gear']==1 and abs(state['along']-674)<5 and state['fuel']>10
+ page.keyboard.down('w');page.wait_for_function('fixtureState().speed>2',timeout=45000);page.keyboard.up('w')
+ page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=10000)
+ page.evaluate('fixtureCrash()');page.click('#reset');page.wait_for_function('!fixtureState().crashed',timeout=10000)
+ assert page.locator('.map').is_visible()
+ page.keyboard.press('Escape');page.select_option('#mode','race');page.click('#begin')
+ assert page.locator('.map').is_visible();page.wait_for_selector('#countdown',state='hidden',timeout=120000)
+ page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=10000)
+ assert page.evaluate('fixtureState().penalty')>=3
+ for height in [540,640,768]:
+  page.set_viewport_size({'width':1366,'height':height});assert page.locator('.map').is_visible()
+ page.screenshot(path='lean-race-minimap.png')
+ assert not errors,errors
+ print('Laptop minimap, automatic crash recovery, R recovery, button recovery, throttle after recovery and race recovery passed.')
+ b.close()
