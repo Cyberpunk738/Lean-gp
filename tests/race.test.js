@@ -38,3 +38,17 @@ test('original Alder Park course is closed and can be raced end-to-end',()=>{
  for(let i=0;i<120*110;i++){stepRace(r,aiInput(r,r.player),1/120);if(r.phase==='finished')break}
  assert.equal(r.phase,'finished');assert.equal(r.player.lap,1);assert.equal(r.player.penalty,0);
 });
+
+test('AI makes a clear straight-line pass choice, but rejects occupied lanes and bends',async()=>{
+ const {choosePassLane}=await import('../src/race.js');
+ const r=createRace(createCourse('oval'),{laps:1}),e=r.entrants[1],lead=r.entrants[2];r.entrants=[e,lead];
+ Object.assign(e.bike,routePoint(r.route,60,0),{speed:39});
+ Object.assign(lead.bike,routePoint(r.route,77,0),{speed:32});
+ const lane=choosePassLane(r,e);assert.ok(Math.abs(lane)>1.8);
+ for(const side of [-2.6,2.6]){
+  const blocker={...r.player,bike:{...r.player.bike,...routePoint(r.route,66,side),speed:40}};r.entrants.push(blocker);
+ }
+ assert.equal(choosePassLane(r,e),null);
+ r.entrants=[e,lead];Object.assign(e.bike,routePoint(r.route,382,0),{speed:39});Object.assign(lead.bike,routePoint(r.route,399,0),{speed:32});
+ assert.equal(choosePassLane(r,e),null);
+});

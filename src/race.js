@@ -27,7 +27,7 @@ function createEntrant(course,route,id,gridIndex,kind){
  const gridS=gridIndex<0?0:30+Math.floor((7-gridIndex)/2)*8, lane=gridIndex<0?0:(gridIndex%2===0?-1:1)*2.6;
  const spawn=routePoint(route,gridS,lane);
  const bike=createBike(spawn);const near=nearest(course,bike.x,bike.z);
- return {...riders[id],id,bike,kind,gridS,lane,progress:near.along,lastAlong:near.along,lap:0,nextGate:1,lapStart:0,bestLap:null,lastLap:null,finish:null,penalty:0,offTime:0,valid:true,contactCooldown:0};
+ return {...riders[id],id,bike,kind,gridS,lane,progress:near.along,lastAlong:near.along,lap:0,nextGate:1,lapStart:0,bestLap:null,lastLap:null,finish:null,penalty:0,offTime:0,valid:true,contactCooldown:0,passLane:null,passTime:0,pathLane:lane*.65};
 }
 export function createRace(course,{mode='race',laps=3,difficulty='normal'}={}){
  if(!course.closed)throw Error('Race modes require a closed course');
@@ -35,12 +35,30 @@ export function createRace(course,{mode='race',laps=3,difficulty='normal'}={}){
  const opponents=mode==='race'?Array.from({length:7},(_,i)=>createEntrant(course,route,i+1,i,'ai')):[];
  return {course,route,mode,laps,difficulty,entrants:[player,...opponents],player,elapsed:0,countdown:3.2,phase:'grid',contact:0};
 }
+// Straight-line overtaking plans use track-relative positions rather than
+// raw Euclidean distance, and reject both closing rear traffic and tight bends.
+export function choosePassLane(race,e){
+ const {bike:b}=e,n=nearest(race.course,b.x,b.z),route=race.route,half=race.course.width/2;
+ if(b.speed<12||n.distance>half-1)return null;
+ const reach=Math.max(90,b.speed*3.5+35);
+ for(let d=5;d<reach;d+=15)if(Math.abs(wrapAngle(routePoint(route,n.along+d+15).heading-routePoint(route,n.along+d).heading))/15>.006)return null;
+ const traffic=race.entrants.filter(o=>o!==e&&o.finish===null).map(o=>{
+  const p=nearest(race.course,o.bike.x,o.bike.z);
+  let ds=p.along-n.along;if(ds>route.total/2)ds-=route.total;if(ds<-route.total/2)ds+=route.total;
+  return {ds,lane:p.lateral,speed:o.bike.speed};
+ });
+ const lead=traffic.filter(t=>t.ds>2&&t.ds<Math.max(12,b.speed*.85)&&Math.abs(t.lane-n.lateral)<1.65&&b.speed-t.speed>1.1).sort((a,b)=>a.ds-b.ds)[0];
+ if(!lead)return null;
+ const candidates=[-2.6,2.6,0].filter(l=>Math.abs(l)<=half-2&&Math.abs(l-lead.lane)>1.8&&Math.abs(l-n.lateral)>1.2);
+ const safe=candidates.filter(l=>!traffic.some(t=>Math.abs(t.lane-l)<1.55&&t.ds>-Math.max(6,(t.speed-b.speed)*1.8)&&t.ds<Math.max(14,b.speed*.9)));
+ return safe.sort((a,b)=>Math.abs(a-n.lateral)-Math.abs(b-n.lateral))[0]??null;
+}
 export function aiInput(race,e){
  const {bike:b}=e,{route}=race;
  const n=nearest(race.course,b.x,b.z),speed=b.speed;
  const look=clamp(7+speed*.48,8,36);
  // Lookahead heading and lane target; same physics controller as the player.
- const target=routePoint(route,n.along+look,e.lane*.65);
+ const target=routePoint(route,n.along+look,e.pathLane??e.lane*.65);
  const err=wrapAngle(Math.atan2(target.x-b.x,target.z-b.z)-b.heading);
  const curv=2*Math.sin(err)/Math.max(4,Math.hypot(target.x-b.x,target.z-b.z));
  const lean=Math.atan(speed*speed*curv/C.gravity);
@@ -88,7 +106,7 @@ export function updateProgress(r,e,dt){
 }
 export function resetEntrant(r,e){
  const n=nearest(r.course,e.bike.x,e.bike.z);
- const p=routePoint(r.route,n.along);Object.assign(e.bike,createBike(p));e.lastAlong=n.along;e.penalty+=3;e.valid=false;e.offTime=0;
+ const p=routePoint(r.route,n.along);const condition=Object.fromEntries(['fuel','frontTemp','rearTemp','frontWear','rearWear'].map(k=>[k,e.bike[k]]));Object.assign(e.bike,createBike(p),condition);e.lastAlong=n.along;e.passLane=null;e.passTime=0;e.pathLane=e.lane*.65;e.penalty+=3;e.valid=false;e.offTime=0;
 }
 export function standings(r){return [...r.entrants].sort((a,b)=>a.finish!==null&&b.finish!==null?a.finish-b.finish:a.finish!==null?-1:b.finish!==null?1:b.lap-a.lap||b.progress-a.progress)}
 export function stepRace(r,input,dt){
@@ -98,6 +116,13 @@ export function stepRace(r,input,dt){
  for(const e of r.entrants){
    if(e.finish!==null)continue;
    e.contactCooldown=Math.max(0,e.contactCooldown-dt);
+   if(e.kind==='ai'){
+    e.passTime=Math.max(0,e.passTime-dt);
+    if(e.passTime===0){
+     const lane=choosePassLane(r,e);e.passLane=lane;e.passTime=lane===null?.25:1.8;
+    }
+    e.pathLane+=( (e.passLane??e.lane*.65)-e.pathLane)*(1-Math.exp(-2.1*dt));
+   }
    const cmd=e.kind==='player'?input:aiInput(r,e);
    stepOnCourse(e.bike,cmd,dt,r.course);
    if(e.bike.crashed){e.valid=false;if(e.kind==='ai'&&e.bike.speed<1&&e.bike.slideTime>2.5){resetEntrant(r,e);continue}}

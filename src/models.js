@@ -17,9 +17,9 @@ export async function loadRaceModels(scene){
   return {bike,rider,opponent};
 }
 
-export function mountRaceModels(assets, parent, id, color, shadow){
+export function mountRaceModels(assets, parent, id, color, shadow, detailed=false){
   const prefix=id+':';
-  const ai=id!=='player';
+  const ai=id!=='player'&&!detailed;
   const m=(ai?assets.opponent:assets.bike).instantiateModelsToScene(n=>prefix+n,true,{doNotInstantiate:true});
   const r=ai?{rootNodes:[],animationGroups:[],skeletons:[]}:assets.rider.instantiateModelsToScene(n=>prefix+n,false,{doNotInstantiate:true});
   const roots=[...m.rootNodes,...r.rootNodes];
@@ -106,6 +106,7 @@ export function mountRaceModels(assets, parent, id, color, shadow){
   return {
     spin(angle,steer=0){wheels.forEach((w,i)=>{const steerQ=Quaternion.RotationAxis(Vector3.Up(),i===1?-steer:0);w.rotationQuaternion=originals[i].multiply(steerQ).multiply(Quaternion.RotationAxis(Vector3.Right(),angle));});},
     suspension(offset){wheels.forEach((w,i)=>{const o=i===0?offset.rear:offset.front;w.position.copyFrom(wheelOrigins[i]);w.position.y+=o.y;w.position.z-=o.z;});},
+    setEnabled(enabled){facing.setEnabled(enabled);},reparent(parent){facing.parent=parent;},setColor(color){if(paint)paint.albedoColor=Color3.FromHexString(color).toLinearSpace();},
     headLocation(){const n=nodes.find(n=>n.name.startsWith(prefix+"mixamorig:Head_"));return n?pos(n):null;},
     pose, lockContacts, poseTracks:tracks.length, contactChains:joints.length,
     dispose(){

@@ -1,3 +1,4 @@
+import {tyreCondition,updateTyre,burnFuel,FUEL_CAPACITY,WARMER_TEMP} from './tyres.js';
 import {updateSuspension} from './suspension.js';
 /** 120 Hz planar motorcycle model, SI units. Independent tyre contact budgets,
  * quasi-static load transfer, damped roll response and simulated control aids.
@@ -14,8 +15,8 @@ export const damp=(x,t,k,dt)=>t+(x-t)*Math.exp(-k*dt);
 export function torque(rpm){for(let i=1;i<torqueCurve.length;i++){const [b,y]=torqueCurve[i],[a,x]=torqueCurve[i-1];if(rpm<=b)return x+(y-x)*clamp((rpm-a)/(b-a),0,1)}return 88}
 const SURFACE={asphalt:{mu:1,rolling:25},runoff:{mu:.82,rolling:40},gravel:{mu:.54,rolling:120},grass:{mu:.37,rolling:185}};
 export function createBike(spawn={x:0,z:0,heading:0}){
- return {...spawn,speed:0,lean:0,leanRate:0,steeringAngle:0,steer:0,throttle:0,brake:0,rearBrake:0,gear:1,rpm:C.idle,
- shiftCooldown:0,accel:0,latAccel:0,grip:0,slip:0,frontLoad:C.staticFront,frontGrip:0,rearGrip:0,frontTravel:.035,rearTravel:.035,frontTravelVelocity:0,rearTravelVelocity:0,verticalG:1,
+ return {...spawn,speed:0,lean:0,leanRate:0,steeringAngle:0,steer:0,hangOff:0,effectiveLean:0,tyreLat:0,throttle:0,brake:0,rearBrake:0,gear:1,rpm:C.idle,
+ shiftCooldown:0,accel:0,latAccel:0,grip:0,slip:0,frontLoad:C.staticFront,frontGrip:0,rearGrip:0,frontTravel:.035,rearTravel:.035,frontTravelVelocity:0,rearTravelVelocity:0,verticalG:1,frontTemp:WARMER_TEMP,rearTemp:WARMER_TEMP,frontWear:0,rearWear:0,fuel:FUEL_CAPACITY,
  tc:0,abs:0,lossRisk:0,crashed:false,crashSide:1,slideTime:0,grade:0,bank:0,roadHeight:0,surface:'asphalt',distance:0,elapsed:0,wheelAngle:0};
 }
 export function tyreBudget(longitudinal,lateral,load,mu=1){
@@ -48,7 +49,7 @@ export function stepBike(s,input,dt,surface='asphalt'){
   s.lean=damp(s.lean,s.crashSide*1.49,8,dt);s.leanRate=0;s.steeringAngle=damp(s.steeringAngle,0,10,dt);
   s.accel=-Math.min(old/dt,C.gravity*(type==='asphalt'?.6:.43)+.002*old*old);s.speed=Math.max(0,old+s.accel*dt);
   s.rpm=damp(s.rpm,C.idle,7,dt);s.grip=0;s.frontGrip=0;s.rearGrip=0;s.slip=damp(s.slip,0,4,dt);
-  move(s,old,dt);return s;
+  conditionTyres(s,dt,type,0,0);s.fuel=burnFuel(s.fuel,0,dt);move(s,old,dt);return s;
  }
  s.shiftCooldown=Math.max(0,s.shiftCooldown-dt);
  s.throttle=damp(s.throttle,clamp(input.throttle||0,0,1),5,dt);
@@ -65,33 +66,42 @@ export function stepBike(s,input,dt,surface='asphalt'){
  const wheelRPM=rpmInGear(s.gear),clutchRPM=C.idle+s.throttle*6000;
  s.rpm=damp(s.rpm,clamp(Math.max(wheelRPM,clutchRPM),C.idle,C.redline),13,dt);
  const ratio=C.gears[s.gear-1]*C.primary*C.final;
- const drive=torque(s.rpm)*ratio*C.efficiency/C.wheelRadius*s.throttle*(s.shiftCooldown>0?.15:1)*(wheelRPM>C.redline?0:1);
+ const mass=C.mass-FUEL_CAPACITY+s.fuel;
+ const drive=(s.fuel>0?1:0)*torque(s.rpm)*ratio*C.efficiency/C.wheelRadius*s.throttle*(s.shiftCooldown>0?.15:1)*(wheelRPM>C.redline?0:1);
  // Anti-wheelie load target, drag and engine braking. Drive acts only at the rear.
  const maxDrive=C.gravity*(C.staticFront-.055)*C.wheelbase/C.cgHeight;
  const engineBrake=(1-s.throttle)*clamp(s.rpm/C.redline,0,1)*.78*clamp(s.speed/5,0,1);
- const driveAccel=clamp(drive/C.mass,0,maxDrive);
+ const driveAccel=clamp(drive/mass,0,maxDrive);
  const frontBrake=s.brake*10.0,rearBrake=s.brake*.65+s.rearBrake*3.1;
- const drag=(C.drag*s.speed*s.speed+road.rolling)/C.mass;
+ const drag=(C.drag*s.speed*s.speed+road.rolling)/mass;
  const hill=C.gravity*Math.sin(grade);
  const speed=Math.max(s.speed,.1),mix=clamp((speed-3)/8,0,1);
- const leanTarget=s.steer*C.maxLean*clamp(s.speed/7,0,1);
+ // The rider moves inward before the chassis: combined CG shifts ~5 cm at full
+ // hang-off, reducing the chassis lean needed for the same cornering force.
+ const hangTarget=s.steer*clamp((s.speed-7)/18,0,1);
+ s.hangOff=damp(s.hangOff,hangTarget,5.5,dt);
+ const bodyAngle=Math.atan(.058*s.hangOff/C.cgHeight);
+ const leanTarget=s.steer*C.maxLean*clamp(s.speed/7,0,1)-bodyAngle;
  const omega=8.5;
  s.leanRate+=(omega*omega*(leanTarget-s.lean)-2*omega*s.leanRate)*dt;
  s.leanRate=clamp(s.leanRate,-2.6,2.6);
  s.lean=clamp(s.lean+s.leanRate*dt,-C.maxLean,C.maxLean);
- const lowCurv=Math.tan(s.steer*.43)/C.wheelbase,highCurv=C.gravity*Math.tan(s.lean)/(speed*speed);
+ s.effectiveLean=clamp(s.lean+bodyAngle,-C.maxLean,C.maxLean);
+ const lowCurv=Math.tan(s.steer*.43)/C.wheelbase,highCurv=C.gravity*Math.tan(s.effectiveLean)/(speed*speed);
  const requestedLat=speed*speed*(lowCurv*(1-mix)+highCurv*mix);
  // Positive banking supports a right-hand turn. Gravity component reduces tyre-side force.
  const bankSupport=C.gravity*Math.sin(bank)*mix;
- const tireLat=requestedLat-bankSupport;
+ // First-order carcass relaxation length: lateral load does not appear instantly.
+ s.tyreLat=damp(s.tyreLat,requestedLat-bankSupport,clamp(speed/.55,12,70),dt);
+ const tireLat=s.tyreLat,muFront=road.mu*tyreCondition(s.frontTemp,s.frontWear),muRear=road.mu*tyreCondition(s.rearTemp,s.rearWear);
  // Predict dynamic normal loads with a few bounded fixed-point iterations.
  // Lateral force division blends static moment balance toward dynamic normal load.
  let normal=normalFront(driveAccel-frontBrake-rearBrake-engineBrake-drag-hill,grade);
  let f,r,actual=0;
  for(let i=0;i<5;i++){
   const split=.35*C.staticFront+.65*normal;
-  f=tyreBudget(-frontBrake,tireLat*split,normal*verticalG,road.mu);
-  r=tyreBudget(driveAccel-rearBrake-engineBrake,tireLat*(1-split),(1-normal)*verticalG,road.mu);
+  f=tyreBudget(-frontBrake,tireLat*split,normal*verticalG,muFront);
+  r=tyreBudget(driveAccel-rearBrake-engineBrake,tireLat*(1-split),(1-normal)*verticalG,muRear);
   actual=f.longitudinal+r.longitudinal-drag-hill;
   normal=.5*normal+.5*normalFront(actual,grade);
  }
@@ -113,12 +123,21 @@ export function stepBike(s,input,dt,surface='asphalt'){
  if(s.speed===0)s.accel=0;
  // Damped effective wheel rates with crest/valley load and mechanical travel stops.
  updateSuspension(s,dt,s.frontLoad,verticalG);
+ // Intervening aids cap actual slip energy: requested demand is not sustained wheelspin.
+ const thermalDemand=t=>Math.min(1,t.demand)+Math.min(.18,Math.max(0,t.demand-1)*.12);
+ conditionTyres(s,dt,type,thermalDemand(f),thermalDemand(r));s.fuel=burnFuel(s.fuel,Math.max(0,r.longitudinal)*mass*s.speed/C.efficiency,dt);
  // Sustained inability to support the requested lean creates a recoverable low-side.
  const lateralDeficit=Math.max(0,Math.abs(requestedLat)-Math.abs(s.latAccel))/C.gravity;
  const risk=(Math.abs(s.lean)>.72&&s.speed>11&&Math.max(s.frontGrip,s.rearGrip)>1.13)?clamp((lateralDeficit-.24)*1.0,0,1.4):0;
  s.lossRisk=clamp(s.lossRisk+(risk>0?risk:-1.8)*dt,0,1);
  if(s.lossRisk>.7){s.crashed=true;s.crashSide=Math.sign(s.lean)||1;s.slideTime=0;}
  move(s,old,dt);return s;
+}
+function conditionTyres(s,dt,surface,f,r){
+ for(const [axle,demand,load] of [['front',f,s.frontLoad],['rear',r,1-s.frontLoad]]){
+  const t=updateTyre(s[axle+'Temp'],s[axle+'Wear'],dt,{speed:s.speed,demand,load,surface});
+  s[axle+'Temp']=t.temp;s[axle+'Wear']=t.wear;
+ }
 }
 export class FixedStepper{
  constructor(hz=120){this.dt=1/hz;this.acc=0}

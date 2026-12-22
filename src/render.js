@@ -86,7 +86,7 @@ export function createRenderer(canvas){
  rod('forearm',[side*.26,.15,.30],[side*.31,.02,.65],.052,suit,rider);
  }
  const proxyNodes=roll.getChildren().slice();
- let assets=null,playerModel=null,opponents=[],quality='balanced',scaling=1,lastScaleCheck=0;
+ let assets=null,playerModel=null,opponents=[],nearDetail=null,detailEntry=null,detailChanged=0,quality='balanced',scaling=1,lastScaleCheck=0;const detailPose=createPoseState();
  canvas.dataset.models='loading';
  loadRaceModels(scene).then(bundle=>{
   assets=bundle;playerModel=mountRaceModels(bundle,roll,'player','#CF293D',shadows);
@@ -99,7 +99,7 @@ export function createRenderer(canvas){
  }
  function setQuality(level){quality=level;scaling=level==='performance'?2.15:level==='quality'?1:opponents.length?1.4:1;engine.setHardwareScalingLevel(scaling);canvas.dataset.resolutionScale=scaling.toFixed(2);lastScaleCheck=performance.now();shadows.usePercentageCloserFiltering=level!=='performance';sun.shadowEnabled=level!=='performance';applySurfaceMaterials();sky.setEnabled(true);scene.environmentTexture=level==='performance'?null:outdoor;environment?.setShadows(shadows,level==='quality');environment?.setQuality(level)}
  function setOpponents(entries){
-   for(const o of opponents){o.model?.dispose();o.root.dispose(false,false);o.color.dispose()}opponents=[];canvas.dataset.modelOpponents='0';
+   nearDetail?.dispose();nearDetail=null;detailEntry=null;for(const o of opponents){o.model?.dispose();o.root.dispose(false,false);o.color.dispose()}opponents=[];canvas.dataset.modelOpponents='0';
    setQuality(quality);
    for(const entry of entries){
      const clone=new TransformNode('opponent '+entry.id,scene);
@@ -116,13 +116,29 @@ export function createRenderer(canvas){
    }
    setQuality(quality);
  }
- function updateOpponents(player){
+ function updateOpponents(player,dt){
+   // One nearby full animated opponent in Quality mode, or Balanced when
+   // measured rendering headroom permits. All other riders use the baked LOD.
+   const now=performance.now(),eligible=quality==='quality'||(quality==='balanced'&&engine.getFps()>40&&scaling<1.65);
+   if(detailEntry&&(!eligible||detailEntry.entry.finish!==null||Math.hypot(detailEntry.entry.bike.x-player.x,detailEntry.entry.bike.z-player.z)>31)){detailEntry.model?.setEnabled(true);nearDetail?.setEnabled(false);detailEntry=null;}
+   if(eligible&&assets&&now-detailChanged>550){
+    detailChanged=now;
+    const close=opponents.filter(o=>o.model&&o.entry.finish===null).sort((a,b)=>Math.hypot(a.entry.bike.x-player.x,a.entry.bike.z-player.z)-Math.hypot(b.entry.bike.x-player.x,b.entry.bike.z-player.z))[0];
+    if(close&&Math.hypot(close.entry.bike.x-player.x,close.entry.bike.z-player.z)<23&&close!==detailEntry){
+     if(detailEntry)detailEntry.model?.setEnabled(true);
+     if(!nearDetail)nearDetail=mountRaceModels(assets,close.bank,'detail-ai',close.entry.color,null,true);
+     else {nearDetail.reparent(close.bank);nearDetail.setColor(close.entry.color);}
+     close.model.setEnabled(false);nearDetail.setEnabled(true);detailEntry=close;
+    }
+   }
+   canvas.dataset.detailedOpponent=detailEntry?String(detailEntry.entry.id):'none';
    for(const o of opponents){
      const b=o.entry.bike;
      o.root.setEnabled(o.entry.finish===null&&Math.hypot(b.x-player.x,b.z-player.z)<420);
      const road=activeCourse?roadAt(activeCourse,b.x,b.z,b.heading):{height:0,grade:0};const c=chassisContact(b.lean,road.bank??0,b.frontTravel,b.rearTravel);o.root.position.set(b.x,road.height+.008+(b.crashed?Math.max(.20,c.heave):c.heave),b.z);o.root.rotation.y=b.heading;o.root.rotation.x=-road.grade;
      if(o.bank){o.bank.rotation.z=-b.lean;o.bank.rotation.x=c.pitch;}o.model?.suspension(c.offset);
      for(const axle of o.axleNodes)axle.rotation.x=b.wheelAngle;o.model?.spin(b.wheelAngle,b.steeringAngle);
+     if(o===detailEntry&&nearDetail){updatePose(detailPose,b,dt);nearDetail.pose(detailPose.lean,detailPose.stance);nearDetail.suspension(c.offset);nearDetail.spin(b.wheelAngle,b.steeringAngle);nearDetail.lockContacts(b.steeringAngle);}
    }
  }
  let trackMeshes=[],environment=null,activeCourse=null;
@@ -254,7 +270,7 @@ export function createRenderer(canvas){
  camera.upVector.set(Math.cos(s.heading)*Math.sin(headLean),Math.cos(headLean),-Math.sin(s.heading)*Math.sin(headLean));
  canvas.dataset.foliage=environment?.foliageReady()?"ready":"fallback";canvas.dataset.skyPhoto=sky.metadata.photoReady?'ready':'fallback';camera.setTarget(cameraTarget);camera.fov=damp(camera.fov,(cameraMode===1?.95:.80)+clamp(s.speed/95,0,1)*.18,3,dt);
  canvas.dataset.roadHeight=road.height.toFixed(2);canvas.dataset.roadGrade=road.grade.toFixed(3);for(const m of [sun])m.position=root.position.add(new Vector3(20,35,15));
- updateOpponents(s);
+ updateOpponents(s,dt);
  const now=performance.now();if(quality==='balanced'&&now-lastScaleCheck>2200){lastScaleCheck=now;const next=nextResolutionScale(scaling,engine.getFps());if(next!==scaling){scaling=next;engine.setHardwareScalingLevel(next);canvas.dataset.resolutionScale=next.toFixed(2);}}
  scene.render();
  }

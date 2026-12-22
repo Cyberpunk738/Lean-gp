@@ -17,7 +17,7 @@ bpy.context.scene.frame_set(1);bpy.context.view_layer.update()
 # Bake the authored rider pose, retaining its materials and visual silhouette.
 deps=bpy.context.evaluated_depsgraph_get()
 for o in list(bpy.context.scene.objects):
- if o in bike or o.type!='MESH':continue
+ if o in bike or o.type!='MESH' or not any(m.type=='ARMATURE' for m in o.modifiers):continue
  ev=o.evaluated_get(deps);mesh=bpy.data.meshes.new_from_object(ev,preserve_all_data_layers=True,depsgraph=deps)
  mesh.transform(ev.matrix_world);new=bpy.data.objects.new('AI_'+o.name,mesh);bpy.context.collection.objects.link(new);bike.add(new)
 for o in list(bpy.context.scene.objects):

@@ -21,3 +21,15 @@ test('opponent LOD has rotating axles, frozen pose and <= 25% of full triangle c
  const d=model('opponent');assert.ok(tri(d)<.25*(tri(model('prototype'))+tri(model('rider'))));
  assert.equal(d.skins?.length??0,0);for(const k of ['wheel_front','wheel_rear'])assert.ok(d.nodes.find(n=>n.name===k));
 });
+
+test('baked AI rider contains no armature helper geometry below the road or outside the rider silhouette',()=>{
+ const d=model('opponent');
+ for(const m of d.meshes)for(const p of m.primitives){
+  const material=d.materials[p.material]?.name??'';
+  if(!/Rider|Helmet|Hidden face/.test(material))continue;
+  const a=d.accessors[p.attributes.POSITION];
+  assert.ok(a.min[0]>-.60&&a.max[0]<.60,material+' exceeds rider width');
+  assert.ok(a.min[1]>=0&&a.max[1]<1.8,material+' intersects road or exceeds rider height');
+  assert.ok(a.min[2]>-.85&&a.max[2]<.85,material+' exceeds bike envelope');
+ }
+});
