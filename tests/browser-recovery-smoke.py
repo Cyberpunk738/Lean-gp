@@ -8,7 +8,12 @@ with sync_playwright() as p:
  page.on('pageerror',lambda e:errors.append(str(e)))
  def instrument(route):
   res=route.fetch();route.fulfill(response=res,body=res.text()+"""
+window.fixturePhases=[];
+new MutationObserver(()=>{const phase=document.getElementById('scene').dataset.remount;
+ if(phase&&window.fixturePhases.at(-1)!==phase)window.fixturePhases.push(phase);
+}).observe(document.getElementById('scene'),{attributes:true,attributeFilter:['data-remount']});
 window.fixtureCrash=()=>{
+ window.fixturePhases.length=0;
  Object.assign(bike,routePointForTest(makeRoute(course),674,12),{crashed:true,speed:0,lean:1.49,gear:4,remount:0,fuel:11,distance:674,slideTime:5});
  recoveryElapsed=0;recoveryRequested=false;render.update(bike,0,true);hud();
 };
@@ -23,12 +28,11 @@ import {routePoint as routePointForTest} from '/src/race.js';
  page.evaluate('fixtureCrash()')
  assert page.locator('#reset').inner_text()=='RECOVER'
  page.screenshot(path='lean-crash-recovery.png')
- page.wait_for_function("document.getElementById('scene').dataset.remount==='Getting up'",timeout=90000)
- page.wait_for_function('fixtureState().remount>1.6',timeout=90000)
- page.screenshot(path='lean-rider-lifting.png')
- page.wait_for_function('fixtureState().remount>3.1',timeout=90000)
- page.screenshot(path='lean-rider-mounting.png')
  page.wait_for_function('!fixtureState().crashed',timeout=90000)
+ phases=page.evaluate('fixturePhases')
+ assert all(phase in phases for phase in ['Getting up','Lifting motorcycle','Mounting motorcycle','Settling into saddle','riding']),phases
+ print('Recorded remount stages:',phases,flush=True)
+ page.screenshot(path='lean-rider-recovered.png')
  state=page.evaluate('fixtureState()');assert state['gear']==1 and abs(state['along']-674)<5 and state['fuel']>10
  page.keyboard.down('w');page.wait_for_function('fixtureState().speed>2',timeout=45000);page.keyboard.up('w')
  page.evaluate('fixtureCrash()');page.keyboard.press('r');page.wait_for_function('!fixtureState().crashed',timeout=90000)
