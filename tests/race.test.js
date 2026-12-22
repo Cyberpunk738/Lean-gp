@@ -52,3 +52,19 @@ test('AI makes a clear straight-line pass choice, but rejects occupied lanes and
  r.entrants=[e,lead];Object.assign(e.bike,routePoint(r.route,382,0),{speed:39});Object.assign(lead.bike,routePoint(r.route,399,0),{speed:32});
  assert.equal(choosePassLane(r,e),null);
 });
+
+test('qualifying excludes the outlap, finishes two flying laps and determines race grid',async()=>{
+ const {qualifyingGrid}=await import('../src/race.js');
+ const r=createRace(createCourse('oval'),{mode:'qualifying'});
+ for(let i=0;i<120*80&&!r.player.lap;i++)stepRace(r,aiInput(r,r.player),1/120);
+ assert.equal(r.player.lap,1);assert.equal(r.player.bestLap,null);
+ for(let i=0;i<120*160&&r.phase!=='finished';i++)stepRace(r,aiInput(r,r.player),1/120);
+ assert.equal(r.phase,'finished');assert.equal(r.player.lap,3);assert.ok(r.player.bestLap>0);
+ const order=qualifyingGrid(50,[51,49,60,55,50,48,null]);assert.deepEqual(order,[6,2,5,0,1,4,3,7]);
+ const race=createRace(r.course,{gridOrder:order});
+ assert.equal(race.player.gridS, race.entrants[5].gridS);
+ assert.equal(race.player.lane,2.6);
+ assert.equal(qualifyingGrid(null,[51,49,60,55,50,48,null]).at(-1),0);
+ assert.deepEqual(qualifyingGrid(15.949999999,[15.95,15.95,15.95,15.95,15.95,15.95,15.95]),[1,2,3,4,5,6,7,0]);
+ assert.throws(()=>createRace(r.course,{gridOrder:[1,2,3,4,5,6,7,7]}));
+});

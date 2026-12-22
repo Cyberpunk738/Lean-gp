@@ -29,10 +29,18 @@ function createEntrant(course,route,id,gridIndex,kind){
  const bike=createBike(spawn);const near=nearest(course,bike.x,bike.z);
  return {...riders[id],id,bike,kind,gridS,lane,progress:near.along,lastAlong:near.along,lap:0,nextGate:1,lapStart:0,bestLap:null,lastLap:null,finish:null,penalty:0,offTime:0,valid:true,contactCooldown:0,passLane:null,passTime:0,pathLane:lane*.65};
 }
-export function createRace(course,{mode='race',laps=3,difficulty='normal'}={}){
+export const DEFAULT_GRID=[1,2,3,4,5,6,7,0];
+export function qualifyingGrid(playerTime,aiTimes){
+ if(aiTimes.length!==7)throw Error('Expected seven AI times');
+ const times=[playerTime,...aiTimes],valid=t=>Number.isFinite(t)&&t>0?Math.round(t*1000):Infinity;
+ return times.map((_,id)=>id).sort((a,b)=>valid(times[a])-valid(times[b])||((a===0)-(b===0))||a-b);
+}
+export function createRace(course,{mode='race',laps=3,difficulty='normal',gridOrder=DEFAULT_GRID}={}){
  if(!course.closed)throw Error('Race modes require a closed course');
- const route=makeRoute(course),player=createEntrant(course,route,0,mode==='time'?-1:7,'player');
- const opponents=mode==='race'?Array.from({length:7},(_,i)=>createEntrant(course,route,i+1,i,'ai')):[];
+ if(mode==='race'&&(gridOrder.length!==8||new Set(gridOrder).size!==8||gridOrder.some(id=>!Number.isInteger(id)||id<0||id>7)))throw Error('Invalid starting grid');
+ const route=makeRoute(course),player=createEntrant(course,route,0,mode==='race'?gridOrder.indexOf(0):-1,'player');
+ const opponents=mode==='race'?Array.from({length:7},(_,i)=>createEntrant(course,route,i+1,gridOrder.indexOf(i+1),'ai')):[];
+ if(mode==='qualifying')laps=3;
  return {course,route,mode,laps,difficulty,entrants:[player,...opponents],player,elapsed:0,countdown:3.2,phase:'grid',contact:0};
 }
 // Straight-line overtaking plans use track-relative positions rather than
@@ -98,8 +106,8 @@ export function updateProgress(r,e,dt){
    const local=((n.along%len)+len)%len;
    if(onTrack&&delta>0&&e.nextGate<4&&prevAlong<gate&&local>=gate){e.nextGate++}
    if(delta>0&&prevAlong>len*.85&&local<len*.10&&e.nextGate===4&&onTrack){
-     e.lap++;e.nextGate=1;const lapTime=r.elapsed-e.lapStart;e.lastLap=lapTime;if(e.valid)e.bestLap=e.bestLap===null?lapTime:Math.min(e.bestLap,lapTime);e.valid=true;e.lapStart=r.elapsed;
-     if(e.lap>=r.laps&&r.mode==='race')e.finish=r.elapsed+e.penalty;
+     e.lap++;e.nextGate=1;const lapTime=r.elapsed-e.lapStart;e.lastLap=lapTime;if(e.valid&&(r.mode!=='qualifying'||e.lap>1))e.bestLap=e.bestLap===null?lapTime:Math.min(e.bestLap,lapTime);e.valid=true;e.lapStart=r.elapsed;
+     if(e.lap>=r.laps&&(r.mode==='race'||r.mode==='qualifying'))e.finish=r.elapsed+e.penalty;
    }
  }
  if(!onTrack){e.offTime+=dt;if(e.offTime>1.4){e.penalty+=1;e.offTime=0;e.valid=false}}else e.offTime=0;

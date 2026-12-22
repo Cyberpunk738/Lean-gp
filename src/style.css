@@ -28,3 +28,6 @@ main[data-session="race"] .dashboard,main[data-session="time"] .dashboard{backgr
 .metrics .metric{margin-top:8px}.metrics .metric b{font-size:12px}@media(max-height:790px){.metrics{padding:10px;width:195px;top:18px}.metrics .metric{margin-top:5px;font-size:11px}.metrics .metric b{font-size:11px}}
 
 .condition{margin-top:10px;padding-top:8px;border-top:1px solid #485155;display:grid;gap:5px}.condition>div{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#a3adb0;font-size:9px;letter-spacing:.4px}.condition b{font-size:11px;color:#edf2f0;font-variant-numeric:tabular-nums} @media(max-height:740px){.dashboard .condition{gap:3px;padding-top:5px;margin-top:5px}.metrics{top:15px}.dashboard{bottom:15px;padding:11px}.dashboard .speed-row #speed{font-size:46px}}
+
+#qualifyingResults{margin:0 0 16px;border-bottom:1px solid #45505255;font-variant-numeric:tabular-nums}
+#qualifyingResults .rank-row{font-size:13px;padding:6px 0}
