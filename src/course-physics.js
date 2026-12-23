@@ -6,7 +6,7 @@ import {createBike,stepBike} from './physics.js';
 export function resolveTrackBoundary(course,before,bike,after){
  if(course.id!=='alder')return false;
  const limit=course.width/2+7.05;
- const clearance=bike.crashed?1.70:1.45;
+ const clearance=bike.crashed?2.05:1.45;
  if(after.distance<=limit-clearance)return false;
  const side=Math.sign(after.lateral)||1,seg=course.segments[after.index];
  const x=seg.a.x+seg.dx*after.t,z=seg.a.z+seg.dz*after.t;

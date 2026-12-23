@@ -5,9 +5,9 @@ const clamp=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const keys=[
- {t:0,pose:9,x:1.02,y:.30,z:-.34,roll:1.42,lift:0},
- {t:.65,pose:9,x:.85,y:.58,z:-.34,roll:.12,lift:0},
- {t:1.35,pose:9,x:.69,y:.62,z:-.29,roll:0,lift:.12},
+ {t:0,pose:9,x:1.48,y:.30,z:-.34,roll:1.42,lift:0},
+ {t:.65,pose:9,x:.99,y:.58,z:-.34,roll:.12,lift:0},
+ {t:1.35,pose:9,x:.72,y:.62,z:-.29,roll:0,lift:.12},
  {t:2.35,pose:10,x:.58,y:.93,z:-.29,roll:0,lift:1},
  {t:2.85,pose:10,x:.58,y:.93,z:-.32,roll:0,lift:1},
  {t:3.45,pose:11,x:.32,y:1.04,z:-.34,roll:0,lift:1},

@@ -9,16 +9,21 @@ with sync_playwright() as p:
  page.goto(base+'/',wait_until='domcontentloaded',timeout=90000)
  page.wait_for_selector('#scene[data-models="ready"]',state='attached',timeout=90000)
  assert page.locator('#layout').input_value()=='alder'
+ page.click('#fullscreen');page.wait_for_function('!!document.fullscreenElement',timeout=10000)
+ page.click('#fullscreen');page.wait_for_function('!document.fullscreenElement',timeout=10000)
  page.select_option('#quality','performance');page.select_option('#layout','straight');page.click('#begin')
+ page.wait_for_selector('#scene[data-audio="running"][data-flyby="true"]',state='attached',timeout=90000)
+ page.click('#audio');assert page.locator('#audio').inner_text()=='SOUND OFF'
+ page.click('#audio');assert page.locator('#audio').inner_text()=='SOUND ON'
  page.keyboard.down('w')
  page.wait_for_function('Number(document.querySelector("#speed").textContent)>105',timeout=90000)
  page.keyboard.up('w')
  distance=float(page.locator('#scene').get_attribute('data-camera-distance'));assert distance<5,distance
- page.screenshot(path='/tmp/lean-v16-chase.png')
+ page.screenshot(path='/tmp/lean-v171-chase.png')
  page.keyboard.press('c')
  page.wait_for_function('document.querySelector("#scene").dataset.cameraMode==="onboard"',timeout=30000)
  assert float(page.locator('#scene').get_attribute('data-camera-distance'))<2.6
- page.screenshot(path='/tmp/lean-v16-onboard.png')
+ page.screenshot(path='/tmp/lean-v171-onboard.png')
  page.keyboard.press('c');page.keyboard.down('s')
  page.wait_for_function('Number(document.querySelector("#speed").textContent)===0',timeout=90000)
  page.keyboard.up('s')
@@ -30,17 +35,17 @@ with sync_playwright() as p:
   box=page.locator('.map').bounding_box();hud=page.locator('.race-hud').bounding_box()
   assert box and box['x']<40 and box['y']>h/2,box
   assert hud['y']+hud['height']<=box['y']+2,(h,hud,box)
- page.set_viewport_size({'width':1366,'height':640});page.screenshot(path='/tmp/lean-v16-race.png')
+ page.set_viewport_size({'width':1366,'height':640});page.screenshot(path='/tmp/lean-v171-race.png')
  page.keyboard.down('w')
  page.wait_for_function('Number(document.querySelector("#speed").textContent)>70',timeout=90000)
  page.keyboard.down('a')
  page.wait_for_function('document.querySelector("#scene").dataset.crashed==="true"',timeout=90000)
  page.keyboard.up('a');page.keyboard.up('w')
- page.screenshot(path='/tmp/lean-v16-impact.png')
+ page.screenshot(path='/tmp/lean-v171-impact.png')
  page.wait_for_function('document.querySelector("#scene").dataset.crashed==="false"',timeout=120000)
  assert page.locator('#surface').text_content()=='ASPHALT'
  page.keyboard.down('w');page.wait_for_function('Number(document.querySelector("#speed").textContent)>30',timeout=90000);page.keyboard.up('w')
  page.keyboard.press('Escape');assert page.locator('#resume').is_visible()
  assert not errors,errors
- print('PASS: default Alder, 105km/h chase camera, onboard, braking, 8-bike grid, corner map at 3 heights, actual crash and recovery, post crash throttle, pause.',flush=True)
+ print('PASS: default Alder, fullscreen, audio decode/mute, 105km/h chase camera, onboard, braking, 8-bike grid, corner map at 3 heights, actual crash and recovery, post crash throttle, pause.',flush=True)
  b.close()

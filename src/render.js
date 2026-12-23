@@ -280,11 +280,16 @@ export function createRenderer(canvas){
  const forward=new Vector3(Math.sin(s.heading),Math.tan(road.grade),Math.cos(s.heading));
  let target=root.position.add(forward.scale(cameraMode===1?18:5.5)).add(new Vector3(0,.56,0));
  let pos=root.position.add(forward.scale(-3.85-s.speed*.003)).add(new Vector3(0,1.65,0));
- if(cameraMode===1&&!remount){
+ const onboard=cameraMode===1&&!remount;
+ playerModel?.setHelmetVisible(!onboard);
+ if(onboard){
   root.computeWorldMatrix(true);roll.computeWorldMatrix(true);
-  const head=playerModel?.headLocation();
-  pos=head?head.add(forward.scale(.19)).add(new Vector3(0,.055,0)):Vector3.TransformCoordinates(new Vector3(0,1.28,.58),roll.getWorldMatrix());
-  target=pos.add(forward.scale(18)).add(new Vector3(0,-3.35,0));
+  // An eye point behind the nose allows the actual fairing/instruments to
+  // stay in view. Hide only the player's helmet/face to avoid near-plane clipping.
+  const head=playerModel?.headLocation(),anchor=Vector3.TransformCoordinates(new Vector3(0,1.54,.08),roll.getWorldMatrix());
+  pos=head?Vector3.Lerp(anchor,head,.12):anchor;
+  const gaze=s.heading+poseState.look*.45;
+  target=pos.add(new Vector3(Math.sin(gaze)*18,-5.1+Math.tan(road.grade)*18,Math.cos(gaze)*18));
  }
  if(remount){const side=s.crashSide||1,right=new Vector3(Math.cos(s.heading),0,-Math.sin(s.heading));pos=root.position.add(forward.scale(-3.9)).add(right.scale(side*2.5)).add(new Vector3(0,2.1,0));target=root.position.add(new Vector3(0,.65,0));}
  const delta=root.position.subtract(lastRoot);
@@ -295,7 +300,7 @@ export function createRenderer(canvas){
  cameraTarget.copyFrom(Vector3.Lerp(cameraTarget,target,a));
  const headLean=cameraMode===1&&!remount?clamp(s.lean*.65,-.68,.68):0;
  camera.upVector.set(Math.cos(s.heading)*Math.sin(headLean),Math.cos(headLean),-Math.sin(s.heading)*Math.sin(headLean));
- canvas.dataset.foliage=environment?.foliageReady()?"ready":"fallback";canvas.dataset.skyPhoto=sky.metadata.photoReady?'ready':'fallback';camera.setTarget(cameraTarget);const fov=(cameraMode===1?1.10:.81)+clamp(s.speed/95,0,1)*.12;camera.fov=instant?fov:damp(camera.fov,fov,4,dt);canvas.dataset.cameraMode=cameraMode===1?'onboard':'chase';canvas.dataset.cameraDistance=Vector3.Distance(camera.position,root.position).toFixed(2);
+ canvas.dataset.foliage=environment?.foliageReady()?"ready":"fallback";canvas.dataset.skyPhoto=sky.metadata.photoReady?'ready':'fallback';camera.setTarget(cameraTarget);const fov=(cameraMode===1?1.15:.81)+clamp(s.speed/95,0,1)*.12;camera.fov=instant?fov:damp(camera.fov,fov,4,dt);canvas.dataset.cameraMode=cameraMode===1?'onboard':'chase';canvas.dataset.cameraDistance=Vector3.Distance(camera.position,root.position).toFixed(2);
  canvas.dataset.roadHeight=road.height.toFixed(2);canvas.dataset.roadGrade=road.grade.toFixed(3);for(const m of [sun])m.position=root.position.add(new Vector3(20,35,15));
  updateOpponents(s,dt);
  const now=performance.now();if(quality==='balanced'&&now-lastScaleCheck>2200){lastScaleCheck=now;const next=nextResolutionScale(scaling,engine.getFps());if(next!==scaling){scaling=next;engine.setHardwareScalingLevel(next);canvas.dataset.resolutionScale=next.toFixed(2);}}

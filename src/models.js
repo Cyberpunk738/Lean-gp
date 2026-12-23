@@ -46,6 +46,7 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
   }
   const head=nodes.find(n=>n.name.startsWith(prefix+'mixamorig:Head_'));
   const headNeutral=head?.rotationQuaternion?.clone();
+  const helmetMeshes=nodes.filter(n=>n.material&&/Helmet|Hidden face/i.test(n.material.name));
   const animatedHead=tracks.some(t=>t.target===head&&t.property==='rotationQuaternion');
   function pose(lean,stance,look=0){
     applyPose(poseWeights(lean,stance>0?stance*.28:stance));
@@ -157,6 +158,7 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
     suspension(offset){wheels.forEach((w,i)=>{const o=i===0?offset.rear:offset.front;w.position.copyFrom(wheelOrigins[i]);w.position.y+=o.y;w.position.z-=o.z;});},
     setEnabled(enabled){facing.setEnabled(enabled);riderFrame.setEnabled(enabled);},reparent(parent){facing.parent=parent;riderFrame.parent=parent;},setColor(color){if(paint)paint.albedoColor=Color3.FromHexString(color).toLinearSpace();},
     headLocation(){return head?pos(head):null;},
+    setHelmetVisible(visible){for(const n of helmetMeshes)n.isVisible=visible;},
     pose, recovery, ridingFrame, lockContacts, poseTracks:tracks.length, contactChains:joints.length,
     dispose(){
       if(shadow)for(const n of nodes)if(n.getTotalVertices?.()>0)shadow.removeShadowCaster(n);

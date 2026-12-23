@@ -126,3 +126,8 @@ The same script also measures an eight-rider 35-second deterministic race simula
 - AI uses relative closing speed, following gap and braking distance to anticipate slower traffic instead of waiting until a short fixed distance. Solo qualifying behavior and player physics remain unchanged.
 - Live simulation can catch up through half-second render frames while preserving 120 Hz physics steps and recording discarded time if frames are slower still. This avoids some slow-motion behavior on low frame rates; it does not replace GPU optimization.
 - Regression suite: 68 unit/integration tests and the production-browser actual-input smoke test (both cameras, race HUD at 540/640/768px, crash, remount and post-crash throttle) passed. Browser was software-rendered; physical controller and real GPU performance are not yet validated.
+
+## v0.17.1: onboard camera and crash presentation
+- Onboard eye position is anchored near the physical cockpit, with a small contribution from the rider head pose and a gaze angle into corners. Only the player's helmet/face mesh is hidden in onboard view to avoid near-plane clipping; the chase and recovery views restore it.
+- The fallen rider begins farther from the motorcycle and moves toward the bars before lifting; the crash corridor reserves additional clearance. This is still an authored recovery rather than independent rigid-body collision.
+- Corrected pit fascia orientation. Added fullscreen and audio decode/mute checks to the actual-input browser regression, plus a fallen-rider separation regression.

@@ -56,7 +56,7 @@ export function createEnvironment(scene,course){
    const mat=make('sign '+key,'#ffffff');mat.diffuseTexture=tex;mat.emissiveColor=new Color3(.18,.18,.18);mat.backFaceCulling=false;labels.set(key,mat);
   }
   const plane=MeshBuilder.CreatePlane('board '+key,{width:item.gantry?course.width*.72:item.fascia?4.8:1.6,height:item.gantry?.72:item.fascia?.62:.75},scene);
-  plane.position.set(item.x,item.y+(item.gantry?5.75:item.fascia?2.95:1.65),item.z);plane.rotation.y=item.heading+(item.fascia?Math.PI/2:Math.PI);plane.material=labels.get(key);meshes.push(plane);
+  plane.position.set(item.x,item.y+(item.gantry?5.75:item.fascia?2.95:1.65),item.z);plane.rotation.y=item.heading+(item.fascia?-Math.PI/2:Math.PI);plane.material=labels.get(key);meshes.push(plane);
  }
  let shadow=null;const casters=meshes.filter(m=>['building','roof','tree trunks'].includes(m.name)||m.name.startsWith('tree canopy'));
  return {count:layout.boxes.length+layout.trees.length+layout.signs.length,foliageReady:()=>{const ready=impostors?.isReady()??false;if(ready)for(const m of [trunk,...foliage])m.setEnabled(false);return ready;},setQuality(level){catchFence?.setEnabled(level!=='performance');},setShadows(s,on){if(shadow){for(const mesh of casters)shadow.removeShadowCaster(mesh);shadow=null;}if(on){shadow=s;for(const mesh of casters)shadow.addShadowCaster(mesh);}},dispose(){impostors?.dispose();catchFence?.dispose();if(shadow)for(const mesh of casters)shadow.removeShadowCaster(mesh);for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}};

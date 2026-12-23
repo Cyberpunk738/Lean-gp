@@ -21,3 +21,8 @@ test('front brake produces bounded stand-up response and independent tyre slip e
  assert.ok(Math.abs(b.frontSlipAngle)>0&&Math.abs(b.rearSlipAngle)>0);
  assert.ok(Math.abs(b.frontSlipAngle-b.rearSlipAngle)>1e-4);
 });
+test('fallen rider begins separated from bike and approaches the bars for lifting',()=>{
+ const start=remountFrame(0,1),crouch=remountFrame(1.35,1),mounted=remountFrame(REMOUNT_DURATION,1);
+ assert.ok(start.hip[0]>=1.4&&crouch.hip[0]<start.hip[0]);
+ assert.equal(mounted.hip[0],0);
+});
