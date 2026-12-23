@@ -6,14 +6,16 @@ import {createBike,stepBike} from './physics.js';
 export function resolveTrackBoundary(course,before,bike,after){
  if(course.id!=='alder')return false;
  const limit=course.width/2+7.05;
- if(after.distance<=limit||before.distance>limit+.1)return false;
+ const clearance=bike.crashed?1.70:1.45;
+ if(after.distance<=limit-clearance)return false;
  const side=Math.sign(after.lateral)||1,seg=course.segments[after.index];
  const x=seg.a.x+seg.dx*after.t,z=seg.a.z+seg.dz*after.t;
- bike.x=x+seg.dz/seg.len*side*(limit-.12);bike.z=z-seg.dx/seg.len*side*(limit-.12);
+ bike.x=x+seg.dz/seg.len*side*(limit-clearance);bike.z=z-seg.dx/seg.len*side*(limit-clearance);
  const tangent=seg.heading;const forward=Math.cos(bike.heading-tangent)>=0;
  bike.heading=Math.atan2(Math.sin(tangent+(forward?0:Math.PI)),Math.cos(tangent+(forward?0:Math.PI)));
- if(bike.speed>5&&!bike.crashed){beginCrash(bike,'impact',Math.sign(bike.lean)||side);bike.lossRisk=1;bike.speed*=.3;}
+ if(bike.speed>5&&!bike.crashed){beginCrash(bike,'impact',forward?-side:side);bike.lossRisk=1;bike.speed*=.3;}
  else if(!bike.crashed)bike.speed=0;
+ if(bike.crashed){bike.crashSide=forward?-side:side;bike.crashYaw=0;bike.crashYawRate=0;}
  bike.latAccel=0;
  return true;
 }

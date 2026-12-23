@@ -7,7 +7,7 @@ with sync_playwright() as p:
   page.goto('http://127.0.0.1:8080/',wait_until='networkidle',timeout=90000)
   page.wait_for_timeout(2000)
   page.screenshot(path='lean-menu.png')
-  page.click('#begin')
+  page.select_option('#layout','straight');page.click('#begin')
   page.wait_for_timeout(1500)
   page.keyboard.down('w');page.wait_for_timeout(4000);page.keyboard.up('w')
   print('Speed/gear',page.locator('#speed').inner_text(),page.locator('#gear').inner_text(), 'zero',page.locator('#zero').inner_text())

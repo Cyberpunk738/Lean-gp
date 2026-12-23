@@ -37,3 +37,16 @@ test('straight-end recovery does not wrap rider back to starting line',()=>{
  const course=createCourse('straight'),b=createBike({x:20,z:1150,heading:0});b.crashed=true;
  assert.equal(recoverBike(course,b),true);assert.ok(b.z>=1090);assert.equal(b.crashed,false);
 });
+
+import {resolveTrackBoundary} from '../src/course-physics.js';
+test('guardrail impact keeps bike centre and falling rider inside collision corridor on both sides',()=>{
+ const c=createCourse('alder'),seg=c.segments[165],limit=c.width/2+7.05;
+ for(const side of [-1,1]){
+  const at=l=>({x:seg.a.x+seg.dx*.5+seg.dz/seg.len*l,z:seg.a.z+seg.dz*.5-seg.dx/seg.len*l,heading:seg.heading});
+  const before=at(side*(limit-2)),after=at(side*(limit+.1)),bike=createBike(after);
+  bike.speed=25;bike.lean=side*.7;
+  assert.equal(resolveTrackBoundary(c,roadAt(c,before.x,before.z),bike,roadAt(c,after.x,after.z)),true);
+  assert.equal(bike.crashKind,'impact');assert.equal(bike.crashSide,-side);
+  assert.ok(nearest(c,bike.x,bike.z).distance<limit-1.35);
+ }
+});

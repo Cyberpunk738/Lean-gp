@@ -6,12 +6,13 @@ import { createRenderer } from './render.js';
 import {createRace,stepRace,standings,resetEntrant,makeRoute,qualifyingGrid,riders} from './race.js';
 import {qualifyingTimes} from './qualifying-times.js';
 import {remountFrame,REMOUNT_DURATION} from './remount.js';
-import {readGamepad} from './input.js';
+import {readGamepad,keyboardSteer,steeringCommand} from './input.js';
 import {createAudio} from './audio.js';
 const $=id=>document.getElementById(id);
 const audio=createAudio();$('audio').onclick=()=>{$('audio').textContent=audio.toggle()?'SOUND ON':'SOUND OFF'};
 const render=createRenderer($('scene')),stepper=new FixedStepper(), keys=new Set();
-let course=createCourse('straight'),bike=createBike(course.spawn),running=false,auto=true,shift=0,zero=null,stop=null,brakeStart=null,launchStart=null,brakingTest=false,clock=performance.now();
+let keySteer=0;
+let course=createCourse('alder'),bike=createBike(course.spawn),running=false,auto=true,shift=0,zero=null,stop=null,brakeStart=null,launchStart=null,brakingTest=false,clock=performance.now();
 let recoveryElapsed=0,recoveryRequested=false;
 let weekend=null,padIndex=null,padState=readGamepad(null);
 let lastSpeed=0,lastHud=0,race=null,mode='practice',bestRecorded=null,sessionStarted=false,lastStandings='';
@@ -29,7 +30,7 @@ function reset(forceRestart=false,fromTick=false){
  }else{
   bike=createBike(course.spawn);zero=stop=brakeStart=launchStart=null;brakingTest=false;lastSpeed=0;
  }
- recoveryElapsed=0;recoveryRequested=false;if(!fromTick)stepper.acc=0;keys.clear();shift=0;render.update(bike,0,true);hud();return true;
+ recoveryElapsed=0;recoveryRequested=false;if(!fromTick)stepper.acc=0;keys.clear();keySteer=0;shift=0;render.update(bike,0,true);hud();return true;
 }
 function setCourse(id){race=null;render.setOpponents([]);course=createCourse(id);render.setCourse(course);$('courseName').textContent=course.name;$('courseDescription').textContent=course.description;reset(true)}
 function updateRecovery(dt){
@@ -41,7 +42,7 @@ function updateRecovery(dt){
   if(bike.remount>=REMOUNT_DURATION)reset(false,true);
  }
 }
-function menu(){running=false;keys.clear();shift=0;$('menuTitle').textContent=sessionStarted?'Session paused.':'Race the line.';$('resume').hidden=!sessionStarted||race?.phase==='finished';$('results').classList.add('hidden');$('countdown').hidden=true;$('start').classList.remove('hidden')}
+function menu(){running=false;keys.clear();keySteer=0;shift=0;$('menuTitle').textContent=sessionStarted?'Session paused.':'Race the line.';$('resume').hidden=!sessionStarted||race?.phase==='finished';$('results').classList.add('hidden');$('countdown').hidden=true;$('start').classList.remove('hidden')}
 function menuPreview(){const draft=createCourse($('layout').value),route=makeRoute(draft),c=$('previewMap'),ctx=c.getContext('2d');
  const w=c.width,h=c.height,xs=draft.pts.map(p=>p.x),zs=draft.pts.map(p=>p.z),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs),scale=Math.min((w-45)/Math.max(1,maxX-minX),(h-45)/Math.max(1,maxZ-minZ));
  const x=v=>w/2+(v-(minX+maxX)/2)*scale,y=v=>h/2-(v-(minZ+maxZ)/2)*scale;ctx.clearRect(0,0,w,h);ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();draft.pts.forEach((p,i)=>i?ctx.lineTo(x(p.x),y(p.z)):ctx.moveTo(x(p.x),y(p.z)));ctx.strokeStyle='#526062';ctx.lineWidth=11;ctx.stroke();ctx.strokeStyle='#b8c7c6';ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.arc(x(draft.pts[0].x),y(draft.pts[0].z),5,0,Math.PI*2);ctx.fillStyle='#c6eb56';ctx.fill();
@@ -52,12 +53,13 @@ $('resultsMenu').onclick=menu;
 $('startRace').onclick=()=>{
  if(!weekend?.grid)return;
  mode='race';document.querySelector('main').dataset.session=mode;$('sessionHeading').textContent='QUICK RACE';
- recoveryElapsed=0;recoveryRequested=false;race=createRace(course,{mode,laps:weekend.laps,difficulty:weekend.difficulty,gridOrder:weekend.grid});bike=race.player.bike;lastStandings='';stepper.acc=0;keys.clear();shift=0;
+ recoveryElapsed=0;recoveryRequested=false;race=createRace(course,{mode,laps:weekend.laps,difficulty:weekend.difficulty,gridOrder:weekend.grid});bike=race.player.bike;lastStandings='';stepper.acc=0;keys.clear();keySteer=0;shift=0;
  render.setOpponents(race.entrants.slice(1));render.update(bike,0,true);$('results').classList.add('hidden');$('startRace').hidden=true;$('qualifyingResults').hidden=true;running=true;hud();$('scene').focus();
 };
-$('resume').onclick=()=>{running=true;keys.clear();$('start').classList.add('hidden');$('scene').focus()};
-$('begin').onclick=()=>{audio.start();mode=$('mode').value;weekend=mode==='qualifying'?{laps:Number($('laps').value),difficulty:$('difficulty').value,grid:null}:null;$('startRace').hidden=true;$('qualifyingResults').hidden=true;document.querySelector('main').dataset.session=mode;$('sessionHeading').textContent=mode==='race'?'QUICK RACE':mode==='time'?'TIME TRIAL':mode==='qualifying'?'QUALIFYING':'TEST SESSION';$('metricsPanel').hidden=mode!=='practice';$('telemetry').textContent=mode==='practice'?'DATA ON':'DATA OFF';lastStandings='';setCourse($('layout').value);if(mode!=='practice'){race=createRace(course,{mode,laps:Number($('laps').value),difficulty:$('difficulty').value});bike=race.player.bike;bestRecorded=getRecord();render.setOpponents(race.entrants.slice(1));render.update(bike,0,true)}$('raceHud').hidden=!race;$('start').classList.add('hidden');$('results').classList.add('hidden');running=true;sessionStarted=true;hud();$('scene').focus()};
+$('resume').onclick=()=>{running=true;keys.clear();keySteer=0;$('start').classList.add('hidden');$('scene').focus()};
+$('begin').onclick=()=>{audio.start();mode=$('mode').value;weekend=mode==='qualifying'?{laps:Number($('laps').value),difficulty:$('difficulty').value,grid:null}:null;$('startRace').hidden=true;$('qualifyingResults').hidden=true;document.querySelector('main').dataset.session=mode;$('sessionHeading').textContent=mode==='race'?'QUICK RACE':mode==='time'?'TIME TRIAL':mode==='qualifying'?'QUALIFYING':'TEST SESSION';$('metricsPanel').hidden=mode!=='practice'||$('layout').value==='alder';$('telemetry').textContent=$('metricsPanel').hidden?'DATA OFF':'DATA ON';lastStandings='';setCourse($('layout').value);if(mode!=='practice'){race=createRace(course,{mode,laps:Number($('laps').value),difficulty:$('difficulty').value});bike=race.player.bike;bestRecorded=getRecord();render.setOpponents(race.entrants.slice(1));render.update(bike,0,true)}$('raceHud').hidden=!race;$('start').classList.add('hidden');$('results').classList.add('hidden');running=true;sessionStarted=true;hud();$('scene').focus()};
 $('telemetry').onclick=()=>{$('metricsPanel').hidden=!$('metricsPanel').hidden;$('telemetry').textContent=$('metricsPanel').hidden?'DATA OFF':'DATA ON'};
+$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('app').requestFullscreen()}catch{}};document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'EXIT FULLSCREEN':'FULLSCREEN';render.engine.resize()});
 $('menu').onclick=menu;$('reset').onclick=()=>reset();$('auto').onclick=()=>{auto=!auto;$('auto').textContent=auto?'AUTO':'MANUAL';$('trans').textContent=auto?'AUTO':'MANUAL'};
 $('camera').onclick=()=>{const mode=render.toggleCamera();$('camera').textContent=mode;render.update(bike,0,true)};
 const handled=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyE','KeyC','KeyT','KeyR','Escape']);
@@ -80,11 +82,12 @@ function pollGamepad(){
   if(action==='auto')$('auto').click();
  }
 }
-function getInput(){
- return {throttle:Math.max(+down('KeyW','ArrowUp'),padState.throttle),brake:Math.max(+down('KeyS','ArrowDown'),padState.brake),rearBrake:Math.max(+down('Space'),padState.rearBrake),steer:clamp(+down('KeyD','ArrowRight')-+down('KeyA','ArrowLeft')+padState.steer,-1,1),automatic:auto,shift};
+function getInput(dt){
+ keySteer=keyboardSteer(keySteer,+down('KeyD','ArrowRight')-+down('KeyA','ArrowLeft'),bike.speed,dt);
+ return {throttle:Math.max(+down('KeyW','ArrowUp'),padState.throttle),brake:Math.max(+down('KeyS','ArrowDown'),padState.brake),rearBrake:Math.max(+down('Space'),padState.rearBrake),steer:steeringCommand(keySteer,padState.steer),automatic:auto,shift};
 }
 function tick(dt){
- const input=getInput();const before=bike.speed;
+ const input=getInput(dt);const before=bike.speed;
  if(race){
    stepRace(race,input,dt);shift=0;updateRecovery(dt);
    if(mode==='time'&&race.player.bestLap!==null&&(bestRecorded===null||race.player.bestLap<bestRecorded)){bestRecorded=race.player.bestLap;try{localStorage.setItem('lean-v12-best-'+course.id,String(bestRecorded))}catch{}}
@@ -133,10 +136,10 @@ function hud(){
   const standingsKey=mode==='race'?rank.map(e=>[e.id,e.lap,e.finish!==null].join(':')).join('|'):'';if(standingsKey!==lastStandings){lastStandings=standingsKey;$('standings').replaceChildren(...(mode==='race'?rank.map((e,i)=>{const row=document.createElement('div');row.className='rank-row'+(e.id===0?' player':'');const name=document.createElement('span');name.textContent=(i+1)+'  '+e.name;const l=document.createElement('span');l.textContent=e.finish!==null?'FIN':('L'+(e.lap+1));row.append(name,l);return row}):[]));}
   $('countdown').hidden=!running||race.phase!=='grid';$('countdown').textContent=Math.ceil(race.countdown);
  }
- $('reset').textContent=b.crashed?'RECOVER':'RESET';const off=nearest(course,b.x,b.z).distance>course.width/2+5;const grip=Math.max(b.frontGrip,b.rearGrip)>1.03;$('notice').textContent=b.crashed?(b.speed>=.5?b.crashKind.toUpperCase()+' · Slowing down':b.remount>=REMOUNT_DURATION?'WAITING FOR CLEAR TRACK':b.remount>0?remountFrame(b.remount,b.crashSide).phase.toUpperCase():b.crashKind.toUpperCase()+' · Recovery in '+Math.ceil(RECOVERY_DELAY-recoveryElapsed)+'s · R now'):off?'OFF COURSE · Reduced grip. Press R to reset.':grip?'TRACTION LIMIT · Ease throttle, brake or lean.':'';$('notice').style.display=running&&(off||grip||b.crashed)?'block':'none';map();
+ $('reset').textContent=b.crashed?'RECOVER':'RESET';const off=nearest(course,b.x,b.z).distance>course.width/2+5;const grip=Math.abs(b.lean)>.35&&Math.max(b.frontGrip,b.rearGrip)>1.07;$('notice').textContent=b.crashed?(b.speed>=.5?b.crashKind.toUpperCase()+' · Slowing down':b.remount>=REMOUNT_DURATION?'WAITING FOR CLEAR TRACK':b.remount>0?remountFrame(b.remount,b.crashSide).phase.toUpperCase():b.crashKind.toUpperCase()+' · Recovery in '+Math.ceil(RECOVERY_DELAY-recoveryElapsed)+'s · R now'):off?'OFF COURSE · Reduced grip. Press R to reset.':grip?'TRACTION LIMIT · Ease throttle, brake or lean.':'';$('notice').style.display=running&&(off||grip||b.crashed)?'block':'none';map();
 }
-setCourse('straight');menuPreview();
-render.engine.runRenderLoop(()=>{const now=performance.now(),frame=(now-clock)/1000,dt=Math.min(.1,frame);clock=now;
+setCourse('alder');menuPreview();
+render.engine.runRenderLoop(()=>{const now=performance.now(),frame=(now-clock)/1000,dt=Math.min(.25,frame);clock=now;
  pollGamepad();if(running)stepper.advance(frame,tick);
  render.update(bike,dt);audio.update(bike,running,race?.entrants.slice(1)??[]);$('scene').dataset.audio=audio.status;$('scene').dataset.flyby=String(audio.sampleReady);$('scene').dataset.audioLayers=String(audio.layers);
  if(now-lastHud>85){hud();lastHud=now}

@@ -20,3 +20,7 @@ test('spatial index matches exhaustive nearest segment queries exactly',async()=
   }
  }
 });
+test('discarded wall-clock time is explicit and not accumulated into a physics backlog',()=>{
+ const f=new FixedStepper();assert.equal(f.advance(.4,()=>{}),30);assert.ok(Math.abs(f.droppedTime-.15)<1e-8);
+ assert.equal(f.advance(1/60,()=>{}),2);
+});

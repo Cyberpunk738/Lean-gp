@@ -6,7 +6,7 @@ with sync_playwright() as p:
  errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto('http://127.0.0.1:8080/',wait_until='networkidle')
  page.wait_for_selector('#scene[data-models="ready"]',state='attached',timeout=90000)
- page.select_option('#quality','performance');page.select_option('#mode','race'); assert page.locator('#layout').input_value()=='oval';page.select_option('#difficulty','easy');page.click('#begin')
+ page.select_option('#quality','performance');page.select_option('#mode','race'); assert page.locator('#layout').input_value()=='alder';page.select_option('#difficulty','easy');page.click('#begin')
  page.wait_for_timeout(8500)
  assert page.locator('#scene').get_attribute('data-model-opponents')=='7'
  assert page.locator('#raceHud').is_visible(); assert page.locator('.rank-row').count()==8

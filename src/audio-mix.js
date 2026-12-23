@@ -22,8 +22,8 @@ export function engineMix(b){
   exhaustLoad:.022+load*.18,exhaustCoast:.045+coast*.078,coastCutoff:480+rev*1550,
   mechanical:rev*(.017+load*.018),mechanicalFrequency:rpm/60*3.2,
   whine:clamp(b.speed/35,0,1)*(.009+load*.012),whineFrequency:110+b.speed*(8+2*(7-(b.gear??1))),
-  overrun:coast*.028,wind:speed*speed*.16,
-  road:clamp(b.speed/35,0,1)*(b.surface==='gravel'?.095:b.surface==='grass'?.065:.013),
+  overrun:coast*.028,wind:speed*speed*.21,
+  road:clamp(b.speed/35,0,1)*(b.surface==='gravel'?.115:b.surface==='grass'?.073:.024),
   scrub:(scrubDemand*.06+brake*clamp((b.abs??0),0,1)*.02)*clamp(b.speed/14,0,1),
   scrape:b.crashed?clamp(b.speed/22,0,1)*.16:0};
 }

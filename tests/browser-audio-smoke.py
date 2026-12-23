@@ -6,7 +6,7 @@ with sync_playwright() as p:
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto('http://127.0.0.1:8080/',wait_until='domcontentloaded',timeout=90000)
  page.wait_for_selector('#scene[data-models="ready"]',state='attached',timeout=90000)
- page.select_option('#quality','performance');page.click('#begin')
+ page.select_option('#quality','performance');page.select_option('#layout','straight');page.click('#begin')
  page.wait_for_selector('#scene[data-audio="running"][data-flyby="true"][data-audio-layers="10"]',state='attached',timeout=90000)
  page.keyboard.down('w');page.wait_for_timeout(1600);page.keyboard.up('w');assert int(page.locator('#speed').inner_text())>0
  page.click('#audio');assert page.locator('#audio').inner_text()=='SOUND OFF'

@@ -50,3 +50,42 @@ main:has(.race-hud:not([hidden])) #countdown{top:34%}
  main:has(.race-hud:not([hidden])) .map{top:8px}
  main:has(.race-hud:not([hidden])) .map canvas{width:112px}
 }
+
+/* 0.16 driving view: a corner-only HUD, compact enough for laptop chrome. */
+header{height:48px;padding:8px 20px}
+footer{height:44px;padding:6px 16px}
+.brand b{font-size:24px}
+.top-left{top:14px;left:16px;padding:8px 12px;background:#101719d9}
+.top-left h1{font-size:17px;margin:4px 0}
+.top-left p{display:none}
+.surface{margin-top:5px}
+.dashboard{right:16px;bottom:16px;width:210px;padding:11px;background:#11191ad9}
+.dashboard .speed-row #speed{font-size:49px}
+.dashboard .gear b{font-size:33px}
+.map,main:has(.race-hud:not([hidden])) .map{top:auto;bottom:16px;left:16px;transform:none;padding:7px 10px;background:#11191ac9}
+.map canvas,main:has(.race-hud:not([hidden])) .map canvas{width:164px;height:auto;margin:3px auto 0}
+.map .eyebrow{font-size:9px}
+.race-hud{top:106px;left:16px;width:180px;padding:9px 12px;background:#11191ad9}
+.race-position{font-size:26px;margin:3px 0}
+.race-hud #lapDisplay,.race-hud #lapTime,.race-hud #bestLap,.race-hud #penalty{margin:4px 0}
+#standings{margin-top:6px}
+.metrics{right:16px;top:14px;width:185px;padding:10px;background:#11191ae8}
+.metrics .metric{margin-top:4px;font-size:10px}
+.metrics .metric b{font-size:11px}
+#notice{top:17%;border-left:2px solid #ffc773}
+main:has(.race-hud:not([hidden])) #countdown{top:25%}
+#start{background:linear-gradient(90deg,#10191bf2 0%,#141b1dc7 37%,#11191b65 100%)}
+@media(max-height:680px){
+ .race-hud{top:94px}.race-hud #standings .rank-row:nth-child(n+5):not(.player){display:none}
+ .race-hud #standings{margin-top:2px}
+ .map canvas,main:has(.race-hud:not([hidden])) .map canvas{width:128px}
+ .dashboard{bottom:12px}.metrics{top:10px}
+}
+@media(max-height:500px){
+ .race-hud #standings{display:none}
+ .map canvas,main:has(.race-hud:not([hidden])) .map canvas{width:108px}
+ .dashboard .condition{display:none}
+}
+@media(max-width:1200px){.controls{gap:6px}.actions{gap:5px}.actions button{padding:7px 8px}}
+
+@media(max-height:600px){.race-hud #standings{display:none}.race-hud{top:94px}.map canvas,main:has(.race-hud:not([hidden])) .map canvas{width:124px}}

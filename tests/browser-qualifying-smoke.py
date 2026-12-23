@@ -11,7 +11,7 @@ with sync_playwright() as p:
  page.wait_for_selector('#scene[data-models="ready"]',state='attached',timeout=90000)
  page.select_option('#quality','performance');page.select_option('#mode','qualifying')
  assert page.locator('#difficulty').is_visible() and page.locator('#laps').is_visible()
- assert page.locator('#layout').input_value()=='oval';page.select_option('#layout','skid')
+ assert page.locator('#layout').input_value()=='alder';page.select_option('#layout','skid')
  page.click('#begin')
  assert page.locator('#racePosition').inner_text()=='QUALIFYING'
  assert page.locator('#lapDisplay').inner_text()=='OUT LAP'

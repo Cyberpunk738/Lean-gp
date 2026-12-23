@@ -16,3 +16,17 @@ test('shift, reset, camera and pause are edge-triggered',()=>{
 test('disconnected or unmapped gamepad generates neutral input',()=>{
  for(const p of [null,{...pad(),connected:false},{...pad(),mapping:''}])assert.equal(readGamepad(p).throttle,0);
 });
+
+import {keyboardSteer,steeringCommand} from '../src/input.js';
+test('keyboard taps are small, sustained inputs unlock full lean, release and direction changes are safe',()=>{
+ for(const speed of [10,45,85]){
+  let v=0;for(let i=0;i<12;i++)v=keyboardSteer(v,1,speed,1/120);
+  assert.ok(steeringCommand(v,0)<.18);
+  for(let i=0;i<150;i++)v=keyboardSteer(v,1,speed,1/120);
+  assert.equal(v,1);
+  const reversed=keyboardSteer(v,-1,speed,1/120);assert.ok(reversed<0&&reversed>-.025);
+  for(let i=0;i<60;i++)v=keyboardSteer(v,0,speed,1/120);
+  assert.ok(v<.01);
+ }
+ assert.equal(steeringCommand(0,.6),.6);assert.equal(steeringCommand(1,1),1);
+});

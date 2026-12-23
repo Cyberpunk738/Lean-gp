@@ -8,13 +8,13 @@ export function poseWeights(lean,stance){
 }
 export function createPoseState(){return {lean:0,stance:0,pitch:0};}
 export function updatePose(state,bike,dt,instant=false){
- const lean=clamp(bike.lean/C.maxLean+.14*(bike.hangOff??0)+.028*bike.leanRate,-1,1);
+ const lean=clamp(bike.lean/C.maxLean+.22*(bike.hangOff??0)+.045*bike.leanRate+.12*(bike.steer??0)*clamp(bike.speed/15,0,1),-1,1);
  const tuck=clamp((bike.speed-12)/45,0,1)*(.45+.55*bike.throttle);
  const brake=clamp((bike.brake+.35*bike.rearBrake)*1.05+Math.max(0,-bike.accel/C.gravity)*.30,0,1)*clamp(bike.speed/6,0,1);
  const stance=clamp(brake-tuck*(1-brake),-1,1);
  // Visible chassis pitch is a small load-dependent approximation, not suspension physics.
  const pitch=clamp((bike.frontTravel-bike.rearTravel)/C.wheelbase*.85,-.036,.036);
- for(const [key,value,rate] of [['lean',lean,7],['stance',stance,5],['pitch',pitch,9]]){
+ for(const [key,value,rate] of [['lean',lean,8.5],['stance',stance,6.5],['pitch',pitch,9]]){
    state[key]=instant?value:damp(state[key],value,rate,dt);
  }
  return state;
