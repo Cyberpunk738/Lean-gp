@@ -68,3 +68,11 @@ test('qualifying excludes the outlap, finishes two flying laps and determines ra
  assert.deepEqual(qualifyingGrid(15.949999999,[15.95,15.95,15.95,15.95,15.95,15.95,15.95]),[1,2,3,4,5,6,7,0]);
  assert.throws(()=>createRace(r.course,{gridOrder:[1,2,3,4,5,6,7,7]}));
 });
+test('AI predicts braking distance for slower traffic rather than waiting for the close-following gap',()=>{
+ const r=createRace(createCourse('alder')),e=r.entrants[1],p=r.player;
+ r.entrants=[e];Object.assign(e.bike,routePoint(r.route,65,0),{speed:42});e.pathLane=0;
+ const clear=aiInput(r,e);
+ const b=e.bike;Object.assign(p.bike,{x:b.x+Math.sin(b.heading)*40,z:b.z+Math.cos(b.heading)*40,heading:b.heading,speed:2});
+ r.entrants=[e,p];const blocked=aiInput(r,e);
+ assert.ok(blocked.brake>clear.brake&&blocked.throttle<.1);
+});

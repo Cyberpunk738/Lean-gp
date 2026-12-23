@@ -88,7 +88,13 @@ export function aiInput(race,e){
    const dx=other.bike.x-b.x,dz=other.bike.z-b.z;
    const forward=dx*Math.sin(b.heading)+dz*Math.cos(b.heading);
    const side=dx*Math.cos(b.heading)-dz*Math.sin(b.heading);
-   if(forward>0&&forward<Math.max(7,speed*.55)&&Math.abs(side)<1.8)desired=Math.min(desired,Math.max(5,other.bike.speed-2));
+   const closing=Math.max(0,speed-other.bike.speed);
+   const followingGap=5+speed*.40;
+   const brakingGap=followingGap+closing*closing/(2*6.5);
+   if(forward>0&&forward<brakingGap&&Math.abs(side)<1.8){
+    desired=Math.min(desired,Math.sqrt(other.bike.speed**2+2*6.5*Math.max(0,forward-followingGap)));
+    if(forward<followingGap)desired=Math.min(desired,Math.max(0,other.bike.speed-1.5));
+   }
  }
  const diff=desired-speed;
  return {automatic:true,steer,throttle:clamp(diff/9,0,1),brake:clamp(-diff/8,0,1)};

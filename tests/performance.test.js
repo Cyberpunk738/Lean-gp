@@ -24,3 +24,7 @@ test('discarded wall-clock time is explicit and not accumulated into a physics b
  const f=new FixedStepper();assert.equal(f.advance(.4,()=>{}),30);assert.ok(Math.abs(f.droppedTime-.15)<1e-8);
  assert.equal(f.advance(1/60,()=>{}),2);
 });
+test('slower render frames retain fixed 120 Hz simulation through a bounded half-second catch-up',()=>{
+ const f=new FixedStepper(120,.5);assert.equal(f.advance(.4,()=>{}),48);
+ assert.equal(f.droppedTime,0);assert.equal(f.advance(2,()=>{}),60);assert.equal(f.droppedTime,1.5);
+});

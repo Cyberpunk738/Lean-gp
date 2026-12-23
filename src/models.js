@@ -44,8 +44,15 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
       if(samples.some(v=>!v.equalsWithEpsilon(neutral,1e-5))||/mixamorig:(Left|Right)(Arm|ForeArm|UpLeg|Leg)_/.test(target.name)&&quaternion)tracks.push({target,property,samples,quaternion});
     }
   }
-  function pose(lean,stance){
+  const head=nodes.find(n=>n.name.startsWith(prefix+'mixamorig:Head_'));
+  const headNeutral=head?.rotationQuaternion?.clone();
+  const animatedHead=tracks.some(t=>t.target===head&&t.property==='rotationQuaternion');
+  function pose(lean,stance,look=0){
     applyPose(poseWeights(lean,stance>0?stance*.28:stance));
+    if(head&&headNeutral){
+      if(!animatedHead)head.rotationQuaternion.copyFrom(headNeutral);
+      if(Math.abs(look)>1e-5)head.rotate(Vector3.Up(),look,1);
+    }
   }
   function applyPose(weights){
     weights=weights.filter(([,w])=>w>1e-7);
@@ -132,7 +139,10 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
   // More credible reflectance for the original fictional paint, visor and leather.
   for(const mat of [...bikeMaterials,...r.rootNodes.flatMap(n=>[n,...n.getDescendants()]).map(n=>n.material).filter(Boolean)]){
     if(!mat.clearCoat)continue;
-    if(/Team paint|Fairing pearl|Helmet pearl/.test(mat.name)){mat.clearCoat.isEnabled=true;mat.clearCoat.intensity=.76;mat.clearCoat.roughness=.21;}
+    if(/Engine alloy|Brake steel|Chain steel/.test(mat.name)){mat.metallic=.83;mat.roughness=.32;}
+    if(/Slick rubber/.test(mat.name)){mat.metallic=0;mat.roughness=.92;}
+    if(/Forged wheels/.test(mat.name)){mat.metallic=.63;mat.roughness=.39;}
+    if(/Team paint|Fairing pearl|Helmet pearl/.test(mat.name)){mat.clearCoat.isEnabled=true;mat.clearCoat.intensity=.76;mat.clearCoat.roughness=.17;}
     else if(/visor|Smoked screen/.test(mat.name)){mat.clearCoat.isEnabled=true;mat.clearCoat.intensity=.9;mat.clearCoat.roughness=.12;}
     else if(/Rider leather|Rider accent/.test(mat.name)&&mat.sheen){mat.sheen.isEnabled=true;mat.sheen.intensity=.15;mat.sheen.color=Color3.FromHexString('#646871');mat.sheen.roughness=.65;}
   }
@@ -146,7 +156,7 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
     spin(angle,steer=0){wheels.forEach((w,i)=>{const steerQ=Quaternion.RotationAxis(Vector3.Up(),i===1?-steer:0);w.rotationQuaternion=originals[i].multiply(steerQ).multiply(Quaternion.RotationAxis(Vector3.Right(),angle));});},
     suspension(offset){wheels.forEach((w,i)=>{const o=i===0?offset.rear:offset.front;w.position.copyFrom(wheelOrigins[i]);w.position.y+=o.y;w.position.z-=o.z;});},
     setEnabled(enabled){facing.setEnabled(enabled);riderFrame.setEnabled(enabled);},reparent(parent){facing.parent=parent;riderFrame.parent=parent;},setColor(color){if(paint)paint.albedoColor=Color3.FromHexString(color).toLinearSpace();},
-    headLocation(){const n=nodes.find(n=>n.name.startsWith(prefix+"mixamorig:Head_"));return n?pos(n):null;},
+    headLocation(){return head?pos(head):null;},
     pose, recovery, ridingFrame, lockContacts, poseTracks:tracks.length, contactChains:joints.length,
     dispose(){
       if(shadow)for(const n of nodes)if(n.getTotalVertices?.()>0)shadow.removeShadowCaster(n);

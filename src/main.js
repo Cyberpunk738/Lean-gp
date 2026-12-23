@@ -10,7 +10,7 @@ import {readGamepad,keyboardSteer,steeringCommand} from './input.js';
 import {createAudio} from './audio.js';
 const $=id=>document.getElementById(id);
 const audio=createAudio();$('audio').onclick=()=>{$('audio').textContent=audio.toggle()?'SOUND ON':'SOUND OFF'};
-const render=createRenderer($('scene')),stepper=new FixedStepper(), keys=new Set();
+const render=createRenderer($('scene')),stepper=new FixedStepper(120,.5), keys=new Set();
 let keySteer=0;
 let course=createCourse('alder'),bike=createBike(course.spawn),running=false,auto=true,shift=0,zero=null,stop=null,brakeStart=null,launchStart=null,brakingTest=false,clock=performance.now();
 let recoveryElapsed=0,recoveryRequested=false;
@@ -141,6 +141,6 @@ function hud(){
 setCourse('alder');menuPreview();
 render.engine.runRenderLoop(()=>{const now=performance.now(),frame=(now-clock)/1000,dt=Math.min(.25,frame);clock=now;
  pollGamepad();if(running)stepper.advance(frame,tick);
- render.update(bike,dt);audio.update(bike,running,race?.entrants.slice(1)??[]);$('scene').dataset.audio=audio.status;$('scene').dataset.flyby=String(audio.sampleReady);$('scene').dataset.audioLayers=String(audio.layers);
+ render.update(bike,dt);audio.update(bike,running,race?.entrants.slice(1)??[]);$('scene').dataset.simDroppedTime=stepper.droppedTime.toFixed(2);$('scene').dataset.audio=audio.status;$('scene').dataset.flyby=String(audio.sampleReady);$('scene').dataset.audioLayers=String(audio.layers);
  if(now-lastHud>85){hud();lastHud=now}
 });

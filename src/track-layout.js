@@ -51,6 +51,7 @@ export function trackScenery(course){
     add('steel',at(s,-half-16.55),.22,.18,9.6,3.23);
    }
    add('garage',at(s,-half-16.8),.2,2.5,7.6,1.25);
+   if(course.id==='alder')signs.push({...at(s,-half-16.45),text:'PIT '+String(i+1).padStart(2,'0'),fascia:true});
    if(course.id==='alder'){for(let j=0;j<5;j++)add('doorTrim',at(s-3.6+j*1.8,-half-16.65),.12,2.5,.055,1.25);add('doorTrim',at(s,-half-16.6),.13,.12,8.3,2.55);add('roofVent',at(s,-half-23),2.5,.75,1.6,6.2);}
    const g=at(s,half+20);
    if(!safe(g,12))continue;
@@ -80,5 +81,5 @@ export function trackScenery(course){
    trees.push({x:p.x,z:p.z,y:roadAt(course,p.x,p.z).height,h:6+rand()*7,r:2.5+rand()*2,angle:rand()*Math.PI*2,tone:Math.floor(rand()*3)});
   }
  }
- for(const p of signs){p.y=roadAt(course,p.x,p.z,p.heading).height;if(!p.gantry)add('post',p,.07,1.28,.07,.64);}return {boxes,trees,signs};
+ for(const p of signs){p.y=roadAt(course,p.x,p.z,p.heading).height;if(!p.gantry&&!p.fascia)add('post',p,.07,1.28,.07,.64);}return {boxes,trees,signs};
 }

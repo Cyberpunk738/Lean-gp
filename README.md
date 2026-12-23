@@ -119,3 +119,10 @@ The same script also measures an eight-rider 35-second deterministic race simula
 - The corridor boundary reserves space for a fallen bike and shifts the fall inward on impact. This reduces wall clipping; it is still a conservative corridor approximation, not a mesh collision solver or rigid-body rider simulation.
 - Anticipatory lean and a faster tuck/brake pose transition, cooler asphalt tint, adjusted lighting and more audible wind and road-surface noise. Existing free licensed assets remain unchanged. No new race modes.
 - Regressions: keyboard tap/full-lean/release, both guardrail sides, and fixed-step overflow. The new production-browser smoke test drives using actual keyboard keys, checks the chase/onboard camera distances, race HUD at three laptop heights, crashes, recovery and resumed throttle.
+
+## v0.17: rider anticipation, circuit details and traffic
+- Rider head turns toward the requested lean with bounded, damped look-ahead; the same rig and hand/foot contact solver are retained. The helmet camera has a wider view and downward aim.
+- Refined alloy, wheel, tyre and fairing material response; pit-garage fascia numbering, pit-lane divider, tapered braking rubber instead of twin continuous lines, and the licensed foliage impostors on all layouts. Rubber strips are batched. No new third-party assets.
+- AI uses relative closing speed, following gap and braking distance to anticipate slower traffic instead of waiting until a short fixed distance. Solo qualifying behavior and player physics remain unchanged.
+- Live simulation can catch up through half-second render frames while preserving 120 Hz physics steps and recording discarded time if frames are slower still. This avoids some slow-motion behavior on low frame rates; it does not replace GPU optimization.
+- Regression suite: 68 unit/integration tests and the production-browser actual-input smoke test (both cameras, race HUD at 540/640/768px, crash, remount and post-crash throttle) passed. Browser was software-rendered; physical controller and real GPU performance are not yet validated.

@@ -33,7 +33,7 @@ export function createFoliage(scene,trees){
    precision highp float;uniform sampler2D foliage;
    varying vec2 vUV;varying float vDistance;varying float vTint;
    void main(){vec4 c=texture2D(foliage,vUV);if(c.a<.37)discard;
-   float visible=exp(-pow(vDistance*.0013,2.));
+   float visible=exp(-pow(vDistance*.00085,2.));
    gl_FragColor=vec4(mix(vec3(.66,.76,.82),c.rgb*(.88+.12*vTint),visible),1.);}
    `
   },{attributes:['position','uv','color'],uniforms:['worldViewProjection','eye'],samplers:['foliage']});

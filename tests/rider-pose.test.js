@@ -9,3 +9,9 @@ test('rider tucks at speed, raises under brake and shifts with lean',()=>{
  assert.ok(s.stance<-.9&&s.lean===.5);b.brake=1;b.frontLoad=.9;b.frontTravel=.075;b.rearTravel=.012;updatePose(s,b,1,true);assert.ok(s.stance>.9&&s.pitch>0);
  b.speed=0;b.brake=0;b.lean=0;updatePose(s,b,1,true);assert.equal(s.stance,0);assert.equal(s.lean,0);
 });
+test('rider looks into the requested turn before maximum chassis lean, and looks forward at rest',()=>{
+ const b=createBike(),s=createPoseState();b.speed=40;b.steer=.65;b.leanRate=.5;
+ updatePose(s,b,.1,true);assert.ok(s.look>.1&&s.look<=.29);
+ b.steer=-.65;b.leanRate=-.5;updatePose(s,b,.1,true);assert.ok(s.look<-.1&&s.look>=-.29);
+ b.speed=0;updatePose(s,b,.1,true);assert.equal(Math.abs(s.look),0);
+});

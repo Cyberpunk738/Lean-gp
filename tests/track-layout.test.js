@@ -7,3 +7,8 @@ test('generated circuit scenery is repeatable and safety barriers clear the raci
   for(const tree of a.trees)assert.ok(nearest(c,tree.x,tree.z).distance>c.width/2+28);
  }
 });
+test('Alder pit garages have distinct fascia signs behind the safety corridor',()=>{
+ const c=createCourse('alder'),s=trackScenery(c).signs.filter(x=>x.fascia);
+ assert.ok(s.length>=6);assert.equal(new Set(s.map(x=>x.text)).size,s.length);
+ assert.ok(s.every(x=>nearest(c,x.x,x.z).distance>c.width/2+12));
+});
