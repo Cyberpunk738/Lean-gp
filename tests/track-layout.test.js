@@ -12,3 +12,8 @@ test('Alder pit garages have distinct fascia signs behind the safety corridor',(
  assert.ok(s.length>=6);assert.equal(new Set(s.map(x=>x.text)).size,s.length);
  assert.ok(s.every(x=>nearest(c,x.x,x.z).distance>c.width/2+12));
 });
+test('marshal shelters are safely behind the containment corridor',()=>{
+ const c=createCourse('alder'),layout=trackScenery(c);
+ const shelters=layout.boxes.filter(x=>x.material==='marshalBase');
+ assert.ok(shelters.length>=3);assert.ok(shelters.every(x=>nearest(c,x.x,x.z).distance>c.width/2+11));
+});

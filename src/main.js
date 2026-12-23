@@ -5,6 +5,7 @@ import { createCourse, roadAt, nearest } from './course.js';
 import { createRenderer } from './render.js';
 import {createRace,stepRace,standings,resetEntrant,makeRoute,qualifyingGrid,riders} from './race.js';
 import {qualifyingTimes} from './qualifying-times.js';
+import {riderSlideSpeed,recoveryRiseDuration} from './crash-dynamics.js';
 import {remountFrame,REMOUNT_DURATION} from './remount.js';
 import {readGamepad,keyboardSteer,steeringCommand} from './input.js';
 import {createAudio} from './audio.js';
@@ -36,9 +37,11 @@ function setCourse(id){race=null;render.setOpponents([]);course=createCourse(id)
 function updateRecovery(dt){
  recoveryElapsed=recoveryClock(bike,recoveryElapsed,dt);
  if(!bike.crashed){recoveryRequested=false;return;}
- if(bike.speed>=.5||bike.slideTime<(bike.crashKind==='high-side'?1.12:.55))return;
+ if(bike.speed>=.5||riderSlideSpeed(bike)>=.5||bike.slideTime<(bike.crashKind==='high-side'?1.12:.55))return;
  if(bike.remount>0||recoveryRequested||recoveryElapsed>=RECOVERY_DELAY){
-  bike.remount=Math.min(REMOUNT_DURATION,(bike.remount??0)+dt);
+  if(!bike.recoveryRise)bike.recoveryRise=recoveryRiseDuration(bike);
+  const rate=bike.remount<.65?.65/bike.recoveryRise:1;
+  bike.remount=Math.min(REMOUNT_DURATION,(bike.remount??0)+dt*rate);
   if(bike.remount>=REMOUNT_DURATION)reset(false,true);
  }
 }
@@ -136,7 +139,7 @@ function hud(){
   const standingsKey=mode==='race'?rank.map(e=>[e.id,e.lap,e.finish!==null].join(':')).join('|'):'';if(standingsKey!==lastStandings){lastStandings=standingsKey;$('standings').replaceChildren(...(mode==='race'?rank.map((e,i)=>{const row=document.createElement('div');row.className='rank-row'+(e.id===0?' player':'');const name=document.createElement('span');name.textContent=(i+1)+'  '+e.name;const l=document.createElement('span');l.textContent=e.finish!==null?'FIN':('L'+(e.lap+1));row.append(name,l);return row}):[]));}
   $('countdown').hidden=!running||race.phase!=='grid';$('countdown').textContent=Math.ceil(race.countdown);
  }
- $('reset').textContent=b.crashed?'RECOVER':'RESET';const off=nearest(course,b.x,b.z).distance>course.width/2+5;const grip=Math.abs(b.lean)>.35&&Math.max(b.frontGrip,b.rearGrip)>1.07;$('notice').textContent=b.crashed?(b.speed>=.5?b.crashKind.toUpperCase()+' · Slowing down':b.remount>=REMOUNT_DURATION?'WAITING FOR CLEAR TRACK':b.remount>0?remountFrame(b.remount,b.crashSide).phase.toUpperCase():b.crashKind.toUpperCase()+' · Recovery in '+Math.ceil(RECOVERY_DELAY-recoveryElapsed)+'s · R now'):off?'OFF COURSE · Reduced grip. Press R to reset.':grip?'TRACTION LIMIT · Ease throttle, brake or lean.':'';$('notice').style.display=running&&(off||grip||b.crashed)?'block':'none';map();
+ $('reset').textContent=b.crashed?'RECOVER':'RESET';const off=nearest(course,b.x,b.z).distance>course.width/2+5;const grip=Math.abs(b.lean)>.35&&Math.max(b.frontGrip,b.rearGrip)>1.07;$('notice').textContent=b.crashed?(b.speed>=.5||riderSlideSpeed(b)>=.5?b.crashKind.toUpperCase()+' · Slowing down':b.remount>=REMOUNT_DURATION?'WAITING FOR CLEAR TRACK':b.remount>0?remountFrame(b.remount,b.crashSide).phase.toUpperCase():b.crashKind.toUpperCase()+' · Recovery in '+Math.ceil(RECOVERY_DELAY-recoveryElapsed)+'s · R now'):off?'OFF COURSE · Reduced grip. Press R to reset.':grip?'TRACTION LIMIT · Ease throttle, brake or lean.':'';$('notice').style.display=running&&(off||grip||b.crashed)?'block':'none';map();
 }
 setCourse('alder');menuPreview();
 render.engine.runRenderLoop(()=>{const now=performance.now(),frame=(now-clock)/1000,dt=Math.min(.25,frame);clock=now;

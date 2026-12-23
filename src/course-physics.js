@@ -1,5 +1,5 @@
 import {nearest,roadAt} from './course.js';
-import {beginCrash} from './crash-dynamics.js';
+import {beginCrash,advanceRiderSlide,riderSlideSpeed} from './crash-dynamics.js';
 import {createBike,stepBike} from './physics.js';
 // Continuous corridor approximation for Alder's guardrails. Contact dissipates
 // speed and redirects the slide along the barrier; not rigid-body collision.
@@ -19,6 +19,19 @@ export function resolveTrackBoundary(course,before,bike,after){
  bike.latAccel=0;
  return true;
 }
+// The rider has a separate ground-plane trajectory, and cannot slide through
+// Alder's guardrail. Dissipate normal velocity at the safety corridor.
+export function constrainRider(course,r){
+ if(course.id!=='alder')return false;
+ const n=nearest(course,r.x,r.z),limit=course.width/2+6.15;
+ if(n.distance<=limit)return false;
+ const seg=course.segments[n.index],side=Math.sign(n.lateral)||1;
+ const nx=seg.dz/seg.len*side,nz=-seg.dx/seg.len*side;
+ r.x=seg.a.x+seg.dx*n.t+nx*limit;r.z=seg.a.z+seg.dz*n.t+nz*limit;
+ const normal=r.vx*nx+r.vz*nz;
+ if(normal>0){r.vx-=1.15*normal*nx;r.vz-=1.15*normal*nz;r.vx*=.65;r.vz*=.65;}
+ return true;
+}
 export function stepOnCourse(bike,input,dt,course){
  const before=roadAt(course,bike.x,bike.z,bike.heading);
  stepBike(bike,input,dt,before);
@@ -27,6 +40,11 @@ export function stepOnCourse(bike,input,dt,course){
   const safe=roadAt(course,bike.x,bike.z,bike.heading);
   bike.roadHeight=safe.height;bike.grade=safe.grade;bike.bank=safe.bank;
  }else{bike.roadHeight=after.height;bike.grade=after.grade;bike.bank=after.bank;}
+ if(bike.crashed&&bike.riderSlide&&bike.remount<=0){
+  const r=bike.riderSlide,ground=roadAt(course,r.x,r.z);
+  advanceRiderSlide(r,dt,ground.surface,bike.crashKind==='high-side'&&bike.slideTime<.85);
+  constrainRider(course,r);
+ }
  return bike;
 }
 
@@ -46,5 +64,5 @@ export function recoverBike(course,bike,traffic=[]){
 }
 export const RECOVERY_DELAY=2;
 export function recoveryClock(bike,elapsed,dt){
- return bike.crashed&&bike.speed<.5?Math.min(RECOVERY_DELAY,elapsed+dt):0;
+ return bike.crashed&&bike.speed<.5&&riderSlideSpeed(bike)<.5?Math.min(RECOVERY_DELAY,elapsed+dt):0;
 }

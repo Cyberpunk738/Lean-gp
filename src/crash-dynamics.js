@@ -16,7 +16,7 @@ export function updateRearSlide(b,rear,front,dt){
 export function beginCrash(b,kind='low-side',side=Math.sign(b.lean)||1){
  if(b.crashed)return false;
  b.crashed=true;b.crashKind=kind;b.crashSide=side>=0?1:-1;b.crashSpeed=b.speed;
- b.slideTime=0;b.remount=0;b.crashYaw=0;b.crashYawRate=b.crashSide*(kind==='high-side'?1.7:kind==='impact'?1.1:.7);
+ b.slideTime=0;b.remount=0;b.riderSlide=startRiderSlide(b);b.recoveryRise=0;b.crashYaw=0;b.crashYawRate=b.crashSide*(kind==='high-side'?1.7:kind==='impact'?1.1:.7);
  return true;
 }
 export function updateCrashYaw(b,dt){
@@ -35,4 +35,45 @@ export function fallFrame(b,fallen){
   hip:[initialX*(1-u)+fallen.hip[0]*u+side*Math.sin(Math.PI*t)*(high?.40:.11),initialY*(1-u)+fallen.hip[1]*u+arc,fallen.hip[2]+Math.sin(Math.PI*t)*(high?.45:.1)],
   roll:b.lean*(1-u)+fallen.roll*u+side*Math.sin(Math.PI*t)*(high?.64:.12),
   groundWeight:0,gripWeight:0};
+}
+
+// Independent ground-plane state for the ejected rider. This uses a reduced
+// friction model (not a skeletal ragdoll); the visual fall stays authored.
+export function startRiderSlide(b){
+ const side=b.crashSide||1,high=b.crashKind==='high-side',impact=b.crashKind==='impact';
+ const forward=b.heading,rightX=Math.cos(forward),rightZ=-Math.sin(forward);
+ const v=b.crashSpeed*(impact?.48:high?.92:.98),kick=side*(high?3.5:impact?2.0:1.7);
+ const x=Math.sin(b.lean)*.93;
+ return {x:b.x+rightX*x-Math.sin(forward)*.29,z:b.z+rightZ*x-Math.cos(forward)*.29,
+  vx:Math.sin(forward)*v+rightX*kick,vz:Math.cos(forward)*v+rightZ*kick};
+}
+export const riderSlideSpeed=b=>b.riderSlide?Math.hypot(b.riderSlide.vx,b.riderSlide.vz):0;
+export function advanceRiderSlide(r,dt,surface,airborne=false){
+ const v=Math.hypot(r.vx,r.vz);
+ if(v<1e-5){r.vx=r.vz=0;return;}
+ const mu=({asphalt:.79,runoff:.75,grass:.62,gravel:.72})[surface]??.62;
+ const next=Math.max(0,v-(airborne?.4:9.81*mu+.003*v*v)*dt);
+ const travel=(v+next)*.5*dt/v;
+ r.x+=r.vx*travel;r.z+=r.vz*travel;
+ r.vx*=next/v;r.vz*=next/v;
+}
+export function riderOffset(b){
+ if(!b.riderSlide)return null;
+ const x=b.riderSlide.x-b.x,z=b.riderSlide.z-b.z,c=Math.cos(b.heading),s=Math.sin(b.heading);
+ return [x*c-z*s,x*s+z*c];
+}
+export function recoveryRiseDuration(b){
+ const p=riderOffset(b);
+ return p?clamp(.65+Math.max(0,Math.hypot(p[0]-(b.crashSide||1),p[1]+.34)-.5)/2.4,.65,12):.65;
+}
+export function detachedRiderFrame(b,fallen){
+ const frame=fallFrame(b,fallen),p=riderOffset(b);
+ return p?{...frame,hip:[p[0],frame.hip[1],p[1]]}:frame;
+}
+// Blend the independently stopped rider into the authored lift posture
+// over a distance-dependent first recovery phase, then use the normal poses.
+export function approachRiderFrame(b,frame){
+ const p=riderOffset(b);if(!p||b.remount>=.65)return frame;
+ const u=smooth(b.remount/.65);
+ return {...frame,hip:[p[0]*(1-u)+frame.hip[0]*u,frame.hip[1],p[1]*(1-u)+frame.hip[2]*u]};
 }

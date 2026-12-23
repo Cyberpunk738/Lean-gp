@@ -15,3 +15,10 @@ test('rider looks into the requested turn before maximum chassis lean, and looks
  b.steer=-.65;b.leanRate=-.5;updatePose(s,b,.1,true);assert.ok(s.look<-.1&&s.look>=-.29);
  b.speed=0;updatePose(s,b,.1,true);assert.equal(Math.abs(s.look),0);
 });
+test('stationary rider lowers a support foot and retracts it as the motorcycle moves',()=>{
+ const b=createBike(),s=createPoseState();
+ updatePose(s,b,.1,true);assert.equal(s.footDown,1);
+ b.speed=1.7;updatePose(s,b,.1,true);assert.equal(s.footDown,.5);
+ b.speed=7;updatePose(s,b,.1,true);assert.equal(s.footDown,0);
+ b.speed=0;b.lean=.5;updatePose(s,b,.1,true);assert.equal(s.footDown,0);
+});

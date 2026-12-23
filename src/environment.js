@@ -20,7 +20,7 @@ function batchBoxes(scene,name,material,items){
 export function createEnvironment(scene,course){
  const layout=trackScenery(course),meshes=[],materials=[],textures=[];
  const make=(name,hex)=>{const m=new StandardMaterial('scenery '+name,scene);m.diffuseColor=Color3.FromHexString(hex);m.specularColor=new Color3(.03,.03,.03);materials.push(m);return m};
- const colors={concrete:'#9c9d94',steel:'#9daeb1',post:'#4a5150',wire:'#6d7777',building:'#dbd9cc',roof:'#374851',window:'#416879',garage:'#333b3e',seat:'#3b657e',doorTrim:'#5a6464',roofVent:'#697678',tyreWall:'#292f30',tyreCap:'#89918e'};
+ const colors={marshalBase:'#8f9290',marshalBack:'#bfc7c4',marshalPanel:'#d97a32',concrete:'#9c9d94',steel:'#9daeb1',post:'#4a5150',wire:'#6d7777',building:'#dbd9cc',roof:'#374851',window:'#416879',garage:'#333b3e',seat:'#3b657e',doorTrim:'#5a6464',roofVent:'#697678',tyreWall:'#292f30',tyreCap:'#89918e'};
  for(const [name,color] of Object.entries(colors)){
   const items=layout.boxes.filter(x=>x.material===name);if(items.length&&name!=='tyreWall'&&name!=='tyreCap')meshes.push(batchBoxes(scene,name,make(name,color),items));
  }

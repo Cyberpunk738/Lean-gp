@@ -1,10 +1,11 @@
-import { Engine, Scene, CubeTexture, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, DynamicTexture, MeshBuilder, Mesh, TransformNode, VertexData } from '@babylonjs/core';
+import { Engine, Scene, CubeTexture, Vector3, Color3, Color4, FreeCamera, HemisphericLight, DirectionalLight, ShadowGenerator, StandardMaterial, DynamicTexture, MeshBuilder, Mesh, TransformNode, VertexData, ParticleSystem } from '@babylonjs/core';
+import {dustRate} from './surface-effects.js';
 import {nextResolutionScale} from './performance.js';
 import { createEnvironment } from './environment.js';
 import { roadMaterial,createSky,scannedSurface } from './track-materials.js';
 import { loadRaceModels, mountRaceModels } from './models.js';
 import {chassisContact} from './suspension.js';
-import {fallFrame} from './crash-dynamics.js';
+import {detachedRiderFrame,approachRiderFrame,riderSlideSpeed} from './crash-dynamics.js';
 import {remountFrame} from './remount.js';
 import {createPoseState,updatePose} from './rider-pose.js';
 import { clamp, damp } from './physics.js';
@@ -48,6 +49,17 @@ export function createRenderer(canvas){
  shadowCtx.fillStyle=radial;shadowCtx.fillRect(0,0,128,128);contactTexture.hasAlpha=true;contactTexture.update();
  const contactMat=new StandardMaterial('contact occlusion',scene);contactMat.diffuseTexture=contactTexture;contactMat.useAlphaFromDiffuseTexture=true;contactMat.disableLighting=true;contactMat.emissiveColor=Color3.Black();contactMat.specularColor=Color3.Black();contactMat.transparencyMode=2;contactMat.disableDepthWrite=true;
  const contactShadows=[-.7155,.7195,0].map((d,i)=>{const mesh=MeshBuilder.CreateGround('contact patch '+i,{width:i===2?.95:.35,height:i===2?1.8:.48},scene);mesh.material=contactMat;mesh.isPickable=false;return {mesh,d};});
+ // Low-cost original dust sprite; loose surface feedback independent of PBR.
+ const dustTexture=new DynamicTexture('runoff dust sprite',{width:64,height:64},scene,false);
+ const dc=dustTexture.getContext(),dg=dc.createRadialGradient(32,32,1,32,32,30);
+ dg.addColorStop(0,'rgba(255,255,255,.8)');dg.addColorStop(.35,'rgba(255,255,255,.48)');dg.addColorStop(1,'rgba(255,255,255,0)');
+ dc.clearRect(0,0,64,64);dc.fillStyle=dg;dc.fillRect(0,0,64,64);dustTexture.hasAlpha=true;dustTexture.update();
+ const dust=new ParticleSystem('rear tyre loose surface dust',96,scene);
+ dust.particleTexture=dustTexture;dust.emitter=Vector3.Zero();dust.emitRate=0;
+ dust.minSize=.20;dust.maxSize=.62;dust.minLifeTime=.35;dust.maxLifeTime=.80;
+ dust.minEmitPower=.55;dust.maxEmitPower=2.3;dust.updateSpeed=.018;dust.gravity=new Vector3(0,-.20,0);
+ dust.color1=new Color4(.70,.58,.43,.42);dust.color2=new Color4(.82,.72,.57,.25);dust.colorDead=new Color4(.70,.58,.43,0);
+ dust.blendMode=ParticleSystem.BLENDMODE_STANDARD;dust.start();
  const riderShadow=MeshBuilder.CreateGround('recovery rider shadow',{width:1.15,height:1.1},scene);riderShadow.material=contactMat;riderShadow.isPickable=false;riderShadow.setEnabled(false);
  const root=new TransformNode('motorcycle position',scene);const roll=new TransformNode('lean pivot',scene);roll.parent=root;
  function box(name,w,h,d,x,y,z,m,parent=roll){const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.parent=parent;shadows.addShadowCaster(o);return o}
@@ -259,7 +271,7 @@ export function createRenderer(canvas){
  function update(s,dt,instant=false){
  updatePose(poseState,s,dt,instant);
  const fallen=s.crashed?remountFrame(s.remount??0,s.crashSide):null;
- const remount=fallen&&!(s.remount>0)?fallFrame(s,fallen):fallen;
+ const remount=fallen?(s.remount>0?approachRiderFrame(s,fallen):detachedRiderFrame(s,fallen)):null;
  const visualLean=remount?s.lean*(1-remount.lift):s.lean;
  const road=activeCourse?roadAt(activeCourse,s.x,s.z,s.heading):{height:0,grade:0};const contact=chassisContact(visualLean,road.bank??0,s.frontTravel,s.rearTravel);
  const heave=.008+(s.crashed?Math.max(.20*(1-remount.lift),contact.heave):contact.heave);
@@ -268,16 +280,27 @@ export function createRenderer(canvas){
    const x=s.x+Math.sin(s.heading)*d,z=s.z+Math.cos(s.heading)*d,r=activeCourse?roadAt(activeCourse,x,z,s.heading):road;
    mesh.position.set(x,r.height+.011,z);mesh.rotation.set(-r.grade,s.heading,-(r.bank??0));mesh.setEnabled(!s.crashed||remount?.lift>.85);
  }
- riderShadow.setEnabled(!!remount&&remount.groundWeight>.15);if(remount){const x=s.x+Math.cos(s.heading)*remount.hip[0]+Math.sin(s.heading)*remount.hip[2],z=s.z-Math.sin(s.heading)*remount.hip[0]+Math.cos(s.heading)*remount.hip[2],r=activeCourse?roadAt(activeCourse,x,z,s.heading):road;riderShadow.position.set(x,r.height+.013-(r.surface==='grass'?.11:r.surface==='gravel'?.065:0),z);riderShadow.rotation.set(-r.grade,s.heading,-(r.bank??0));}
+ riderShadow.setEnabled(!!remount&&(remount.groundWeight>.15||s.slideTime>.55));if(remount){const x=s.x+Math.cos(s.heading)*remount.hip[0]+Math.sin(s.heading)*remount.hip[2],z=s.z-Math.sin(s.heading)*remount.hip[0]+Math.cos(s.heading)*remount.hip[2],r=activeCourse?roadAt(activeCourse,x,z,s.heading):road;riderShadow.position.set(x,r.height+.013-(r.surface==='grass'?.11:r.surface==='gravel'?.065:0),z);riderShadow.rotation.set(-r.grade,s.heading,-(r.bank??0));}
  canvas.dataset.riderLook=poseState.look.toFixed(3);canvas.dataset.riderLean=poseState.lean.toFixed(3);canvas.dataset.riderStance=poseState.stance.toFixed(3);
  canvas.dataset.crashKind=s.crashed?s.crashKind:'none';canvas.dataset.remount=remount?(s.remount>0?remount.phase:'Fallen'):'riding';
- if(remount){playerModel?.recovery(remount,root,heave,road.height-(road.surface==='grass'?.11:road.surface==='gravel'?.065:0));}
- else {playerModel?.ridingFrame();playerModel?.pose(poseState.lean,poseState.stance,poseState.look);}
+ if(remount){
+  const x=s.x+Math.cos(s.heading)*remount.hip[0]+Math.sin(s.heading)*remount.hip[2],z=s.z-Math.sin(s.heading)*remount.hip[0]+Math.cos(s.heading)*remount.hip[2];
+  const ground=activeCourse?roadAt(activeCourse,x,z):road;
+  const surfaceHeight=ground.height-(ground.surface==='grass'?.11:ground.surface==='gravel'?.065:0);
+  const adjusted={...remount,hip:[remount.hip[0],remount.hip[1]+surfaceHeight-road.height,remount.hip[2]]};
+  playerModel?.recovery(adjusted,root,heave,surfaceHeight);
+  canvas.dataset.riderSeparation=Math.hypot(remount.hip[0],remount.hip[2]).toFixed(2);
+ }
+ else {canvas.dataset.riderSeparation='0';playerModel?.ridingFrame();playerModel?.pose(poseState.lean,poseState.stance,poseState.look);}
  playerModel?.suspension(contact.offset);
- if(playerModel&&!remount){const error=playerModel.lockContacts(s.steeringAngle);canvas.dataset.contactError=error.toFixed(4);}
+ if(playerModel&&!remount){const error=playerModel.lockContacts(s.steeringAngle,poseState.footDown,road.height);canvas.dataset.footDown=poseState.footDown.toFixed(2);canvas.dataset.contactError=error.toFixed(4);}
  canvas.dataset.frontTravel=s.frontTravel.toFixed(4);canvas.dataset.rearTravel=s.rearTravel.toFixed(4);canvas.dataset.chassisPitch=contact.pitch.toFixed(4);
  playerModel?.spin(s.wheelAngle,s.steeringAngle);wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
  const forward=new Vector3(Math.sin(s.heading),Math.tan(road.grade),Math.cos(s.heading));
+ dust.emitter.set(s.x-forward.x*.72,road.height+.07-(road.surface==='grass'?.11:road.surface==='gravel'?.065:0),s.z-forward.z*.72);
+ dust.direction1.set(-forward.x*1.5-.45,.2,-forward.z*1.5-.45);
+ dust.direction2.set(-forward.x*.7+.45,.8,-forward.z*.7+.45);
+ dust.emitRate=dustRate(s,quality);canvas.dataset.dustRate=String(dust.emitRate);
  let target=root.position.add(forward.scale(cameraMode===1?18:5.5)).add(new Vector3(0,.56,0));
  let pos=root.position.add(forward.scale(-3.85-s.speed*.003)).add(new Vector3(0,1.65,0));
  const onboard=cameraMode===1&&!remount;
@@ -291,7 +314,13 @@ export function createRenderer(canvas){
   const gaze=s.heading+poseState.look*.45;
   target=pos.add(new Vector3(Math.sin(gaze)*18,-5.1+Math.tan(road.grade)*18,Math.cos(gaze)*18));
  }
- if(remount){const side=s.crashSide||1,right=new Vector3(Math.cos(s.heading),0,-Math.sin(s.heading));pos=root.position.add(forward.scale(-3.9)).add(right.scale(side*2.5)).add(new Vector3(0,2.1,0));target=root.position.add(new Vector3(0,.65,0));}
+ if(remount){
+  const side=s.crashSide||1,right=new Vector3(Math.cos(s.heading),0,-Math.sin(s.heading));
+  const offset=right.scale(remount.hip[0]).add(forward.scale(remount.hip[2])),extent=Math.hypot(remount.hip[0],remount.hip[2]);
+  const center=root.position.add(offset.scale(.48));
+  pos=center.add(forward.scale(-3.9-Math.min(16,extent*.60))).add(right.scale(side*(2.5+Math.min(9,extent*.35)))).add(new Vector3(0,2.1+Math.min(8,extent*.28),0));
+  target=center.add(new Vector3(0,.65,0));
+ }
  const delta=root.position.subtract(lastRoot);
  if(hasCamera&&!instant){camera.position.addInPlace(delta);cameraTarget.addInPlace(delta);}
  lastRoot.copyFrom(root.position);hasCamera=true;
@@ -300,7 +329,7 @@ export function createRenderer(canvas){
  cameraTarget.copyFrom(Vector3.Lerp(cameraTarget,target,a));
  const headLean=cameraMode===1&&!remount?clamp(s.lean*.65,-.68,.68):0;
  camera.upVector.set(Math.cos(s.heading)*Math.sin(headLean),Math.cos(headLean),-Math.sin(s.heading)*Math.sin(headLean));
- canvas.dataset.foliage=environment?.foliageReady()?"ready":"fallback";canvas.dataset.skyPhoto=sky.metadata.photoReady?'ready':'fallback';camera.setTarget(cameraTarget);const fov=(cameraMode===1?1.15:.81)+clamp(s.speed/95,0,1)*.12;camera.fov=instant?fov:damp(camera.fov,fov,4,dt);canvas.dataset.cameraMode=cameraMode===1?'onboard':'chase';canvas.dataset.cameraDistance=Vector3.Distance(camera.position,root.position).toFixed(2);
+ canvas.dataset.foliage=environment?.foliageReady()?"ready":"fallback";canvas.dataset.skyPhoto=sky.metadata.photoReady?'ready':'fallback';camera.setTarget(cameraTarget);const fov=(cameraMode===1?1.15:.81)+clamp(s.speed/95,0,1)*.12;camera.fov=instant?fov:damp(camera.fov,fov,4,dt);canvas.dataset.cameraMode=cameraMode===1?'onboard':'chase';canvas.dataset.detachedRiderSpeed=riderSlideSpeed(s).toFixed(2);canvas.dataset.cameraDistance=Vector3.Distance(camera.position,root.position).toFixed(2);
  canvas.dataset.roadHeight=road.height.toFixed(2);canvas.dataset.roadGrade=road.grade.toFixed(3);for(const m of [sun])m.position=root.position.add(new Vector3(20,35,15));
  updateOpponents(s,dt);
  const now=performance.now();if(quality==='balanced'&&now-lastScaleCheck>2200){lastScaleCheck=now;const next=nextResolutionScale(scaling,engine.getFps());if(next!==scaling){scaling=next;engine.setHardwareScalingLevel(next);canvas.dataset.resolutionScale=next.toFixed(2);}}

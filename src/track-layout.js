@@ -65,6 +65,22 @@ export function trackScenery(course){
   for(const side of [-1,1])add('steel',at(0,side*(half+1.3)),.36,5.8,.36,2.9);
   signs.push({...gantry,text:course.id==='alder'?'ALDER PARK':'LEAN GP',gantry:true});
  }
+ // Numbered marshal shelters: outside the containment line, near corner approaches.
+ if(course.id==='alder'){
+  let last=-200,number=0;
+  for(let s=190;s<route.total-70;s+=15){
+   const k=wrapAngle(at(s+14,0).heading-at(s-14,0).heading);
+   if(Math.abs(k)<.16||s-last<150)continue;
+   const side=k>0?-1:1,p=at(s,side*(half+13.8));
+   if(!safe(p,11))continue;
+   last=s;number++;
+   add('marshalBase',p,2.6,.30,3.2,.15);
+   add('marshalBack',at(s,side*(half+14.9)),.18,2.2,3.0,1.35);
+   add('roof',p,2.9,.18,3.35,2.6);
+   for(const t of [-1.25,1.25])add('steel',at(s+t,side*(half+12.7)),.12,2.45,.12,1.25);
+   add('marshalPanel',at(s,side*(half+12.8)),.14,.44,2.8,.62);
+  }
+ }
  const rand=seeded(5137);
  const xs=course.pts.map(p=>p.x),zs=course.pts.map(p=>p.z);
  const minX=Math.min(...xs)-100,maxX=Math.max(...xs)+100,minZ=Math.min(...zs)-100,maxZ=Math.max(...zs)+100;

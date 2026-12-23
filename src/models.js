@@ -113,7 +113,7 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
     const inv=facing.computeWorldMatrix(true).clone().invert();
     for(const side of ['Left','Right'])for(const [keys,hand] of [[['Arm','ForeArm','Hand'],true],[['UpLeg','Leg','Foot'],false]]){
       const chain=keys.map(k=>lookup(side+k));if(chain.some(n=>!n))continue;
-      joints.push({chain,hand,target:Vector3.TransformCoordinates(pos(chain[2]),inv)});
+      joints.push({chain,hand,side,target:Vector3.TransformCoordinates(pos(chain[2]),inv)});
     }
   }
   const aim=(joint,child,target)=>{
@@ -123,17 +123,23 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
     joint.computeWorldMatrix(true);child.computeWorldMatrix(true);
   };
   const gripCentre=joints.filter(j=>j.hand).reduce((p,j)=>p.addInPlace(j.target),Vector3.Zero()).scale(.5);
-  function lockContacts(steer){
+  function lockContacts(steer,footDown=0,groundHeight=0){
     if(!joints.length)return 0;
     // Transform endpoints from model space; wrists follow the steering yaw.
     const world=facing.computeWorldMatrix(true),turn=Quaternion.RotationAxis(Vector3.Up(),-steer);
     let error=0;
-    for(const {chain:[a,b,c],target,hand} of joints){
+    for(const {chain:[a,b,c],target,hand,side} of joints){
       const local=hand?target.subtract(gripCentre).applyRotationQuaternion(turn).add(gripCentre):target;
-      const goal=Vector3.TransformCoordinates(local,world);
+      let goal=Vector3.TransformCoordinates(local,world);
+      const planted=!hand&&side==='Left'&&footDown>.001;
+      if(planted){
+        const out=Vector3.TransformCoordinates(local.add(new Vector3(Math.sign(local.x||1)*.16,0,-.02)),world);
+        out.y=groundHeight+.105;
+        goal=Vector3.Lerp(goal,out,footDown);
+      }
       const solved=solveLimb(pos(a).asArray(),pos(b).asArray(),pos(c).asArray(),goal.asArray());
       aim(a,b,Vector3.FromArray(solved.joint));aim(b,c,Vector3.FromArray(solved.end));
-      error=Math.max(error,Vector3.Distance(pos(c),goal));
+      error=Math.max(error,Vector3.Distance(pos(c),planted?Vector3.FromArray(solved.end):goal));
     }
     return error;
   }

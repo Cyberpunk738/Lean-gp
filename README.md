@@ -131,3 +131,9 @@ The same script also measures an eight-rider 35-second deterministic race simula
 - Onboard eye position is anchored near the physical cockpit, with a small contribution from the rider head pose and a gaze angle into corners. Only the player's helmet/face mesh is hidden in onboard view to avoid near-plane clipping; the chase and recovery views restore it.
 - The fallen rider begins farther from the motorcycle and moves toward the bars before lifting; the crash corridor reserves additional clearance. This is still an authored recovery rather than independent rigid-body collision.
 - Corrected pit fascia orientation. Added fullscreen and audio decode/mute checks to the actual-input browser regression, plus a fallen-rider separation regression.
+
+## v0.18: independent rider slide and contact details
+- An ejected rider now has a separate planar position and velocity; braking friction varies across asphalt, grass and gravel. The crash corridor contains both bodies, and the camera frames their separation. Recovery begins only once both have stopped, with a distance-sensitive approach to the bike before the existing lift/remount poses.
+- A reach-limited left-foot support pose blends in at low speed and retracts once underway, using the existing contact solver. This is procedural animation, not a balance controller.
+- Off-road rear-wheel dust is speed/surface dependent and capped by the graphics preset. Original trackside marshal shelters add detail outside the barrier. Existing licensed models and sounds remain unchanged.
+- New deterministic regressions cover rider separation and stopping, guardrail containment, recovery approach, foot support and dust emission. These are simcade approximations, not ragdoll dynamics or a physically simulated walk/lift. No new game modes.
