@@ -31,3 +31,10 @@ test('support foot follows lean direction and retracts without an instant leg sw
  b.speed=15;updatePose(s,b,1,true);assert.equal(s.footRight,0);assert.equal(s.footDown,0);
  b.speed=0;b.steer=-.8;updatePose(s,b,1,true);assert.equal(s.footLeft,1);
 });
+test('stronger tuck at intermediate speed releases promptly under braking',()=>{
+ const b=createBike(),s=createPoseState();b.speed=100/3.6;b.throttle=1;
+ updatePose(s,b,1,true);assert.ok(s.stance<-.5);
+ const tuck=s.stance;b.brake=1;b.accel=-8;
+ updatePose(s,b,.15);assert.ok(s.stance>0&&s.stance>tuck+.65);
+ b.brake=0;b.accel=0;b.throttle=1;updatePose(s,b,.5);assert.ok(s.stance<-.4);
+});

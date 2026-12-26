@@ -3,6 +3,7 @@ import '@babylonjs/loaders/glTF';
 import {solveLimb} from './rider-ik.js';
 import {poseWeights} from './rider-pose.js';
 import {wheelSpinAngles} from './suspension.js';
+import {createBikeDetails} from './bike-detail.js';
 
 // Static gzip files avoid server-specific Content-Encoding configuration.
 async function loadModel(scene, name){
@@ -158,6 +159,7 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
   for(const n of nodes){
     if(n.getTotalVertices?.()>0){n.receiveShadows=true;if(shadow)shadow.addShadowCaster(n);}
   }
+  const details=id==='player'?createBikeDetails(parent.getScene(),nodes,paint,color):null;
   const originals=wheels.map(w=>w.rotationQuaternion?.clone()??Quaternion.FromEulerVector(w.rotation));
   const wheelOrigins=wheels.map(w=>w.position.clone());
   // Wheel meshes rotate around their actual axle centers, independently of lean.
@@ -167,8 +169,10 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
     setEnabled(enabled){facing.setEnabled(enabled);riderFrame.setEnabled(enabled);},reparent(parent){facing.parent=parent;riderFrame.parent=parent;},setColor(color){if(paint)paint.albedoColor=Color3.FromHexString(color).toLinearSpace();},
     headLocation(){return head?pos(head):null;},
     setHelmetVisible(visible){for(const n of helmetMeshes)n.isVisible=visible;},
+    detailReady:details?.dash??false,liveryReady:details?.livery??false,updateDashboard(bike,now,force){return details?.update(bike,now,force)??false;},
     pose, recovery, ridingFrame, lockContacts, poseTracks:tracks.length, contactChains:joints.length,
     dispose(){
+      details?.dispose();
       if(shadow)for(const n of nodes)if(n.getTotalVertices?.()>0)shadow.removeShadowCaster(n);
       [...m.animationGroups,...r.animationGroups].forEach(g=>g.dispose());
       facing.dispose(false,false);riderFrame.dispose(false,false);
