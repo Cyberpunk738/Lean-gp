@@ -43,3 +43,9 @@ export function chassisContact(lean,bank,frontTravel,rearTravel){
  const g0=gap(...axles[0],pitch),g1=gap(...axles[1],pitch);
  return {pitch,heave:-Math.min(g0,g1)/Math.max(.9,ny),frontGap:g1-Math.min(g0,g1),rearGap:g0-Math.min(g0,g1),offset};
 }
+
+// The physics odometer uses a nominal .325 m wheel. The visual source tyres
+// have distinct radii; use distance-based, continuous axle rotation.
+export function wheelSpinAngles(nominalAngle){
+ return [nominalAngle*.325/SUPPORT.rear[0],nominalAngle*.325/SUPPORT.front[0]];
+}

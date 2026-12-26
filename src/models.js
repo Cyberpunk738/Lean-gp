@@ -2,6 +2,7 @@ import { LoadAssetContainerAsync, Color3, Quaternion, Vector3, TransformNode } f
 import '@babylonjs/loaders/glTF';
 import {solveLimb} from './rider-ik.js';
 import {poseWeights} from './rider-pose.js';
+import {wheelSpinAngles} from './suspension.js';
 
 // Static gzip files avoid server-specific Content-Encoding configuration.
 async function loadModel(scene, name){
@@ -123,7 +124,7 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
     joint.computeWorldMatrix(true);child.computeWorldMatrix(true);
   };
   const gripCentre=joints.filter(j=>j.hand).reduce((p,j)=>p.addInPlace(j.target),Vector3.Zero()).scale(.5);
-  function lockContacts(steer,footDown=0,groundHeight=0){
+  function lockContacts(steer,footDown=0,groundHeight=0,rightFootDown=0){
     if(!joints.length)return 0;
     // Transform endpoints from model space; wrists follow the steering yaw.
     const world=facing.computeWorldMatrix(true),turn=Quaternion.RotationAxis(Vector3.Up(),-steer);
@@ -131,11 +132,12 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
     for(const {chain:[a,b,c],target,hand,side} of joints){
       const local=hand?target.subtract(gripCentre).applyRotationQuaternion(turn).add(gripCentre):target;
       let goal=Vector3.TransformCoordinates(local,world);
-      const planted=!hand&&side==='Left'&&footDown>.001;
+      const support=side==='Left'?footDown:rightFootDown;
+      const planted=!hand&&support>.001;
       if(planted){
         const out=Vector3.TransformCoordinates(local.add(new Vector3(Math.sign(local.x||1)*.16,0,-.02)),world);
         out.y=groundHeight+.105;
-        goal=Vector3.Lerp(goal,out,footDown);
+        goal=Vector3.Lerp(goal,out,support);
       }
       const solved=solveLimb(pos(a).asArray(),pos(b).asArray(),pos(c).asArray(),goal.asArray());
       aim(a,b,Vector3.FromArray(solved.joint));aim(b,c,Vector3.FromArray(solved.end));
@@ -160,7 +162,7 @@ export function mountRaceModels(assets, parent, id, color, shadow, detailed=fals
   const wheelOrigins=wheels.map(w=>w.position.clone());
   // Wheel meshes rotate around their actual axle centers, independently of lean.
   return {
-    spin(angle,steer=0){wheels.forEach((w,i)=>{const steerQ=Quaternion.RotationAxis(Vector3.Up(),i===1?-steer:0);w.rotationQuaternion=originals[i].multiply(steerQ).multiply(Quaternion.RotationAxis(Vector3.Right(),angle));});},
+    spin(angle,steer=0){const angles=wheelSpinAngles(angle);wheels.forEach((w,i)=>{const steerQ=Quaternion.RotationAxis(Vector3.Up(),i===1?-steer:0);w.rotationQuaternion=originals[i].multiply(steerQ).multiply(Quaternion.RotationAxis(Vector3.Right(),angles[i]));});},
     suspension(offset){wheels.forEach((w,i)=>{const o=i===0?offset.rear:offset.front;w.position.copyFrom(wheelOrigins[i]);w.position.y+=o.y;w.position.z-=o.z;});},
     setEnabled(enabled){facing.setEnabled(enabled);riderFrame.setEnabled(enabled);},reparent(parent){facing.parent=parent;riderFrame.parent=parent;},setColor(color){if(paint)paint.albedoColor=Color3.FromHexString(color).toLinearSpace();},
     headLocation(){return head?pos(head):null;},

@@ -22,3 +22,12 @@ test('stationary rider lowers a support foot and retracts it as the motorcycle m
  b.speed=7;updatePose(s,b,.1,true);assert.equal(s.footDown,0);
  b.speed=0;b.lean=.5;updatePose(s,b,.1,true);assert.equal(s.footDown,0);
 });
+test('support foot follows lean direction and retracts without an instant leg swap',()=>{
+ const b=createBike(),s=createPoseState();
+ updatePose(s,b,.1,true);assert.equal(s.footLeft,1);assert.equal(s.footRight,0);
+ b.steer=.8;updatePose(s,b,1/120);assert.ok(s.footLeft>.9&&s.footRight>0&&s.footRight<.1);
+ updatePose(s,b,1,true);assert.equal(s.footRight,1);assert.equal(s.footLeft,0);
+ b.steer=.1;updatePose(s,b,1,true);assert.equal(s.footRight,1);
+ b.speed=15;updatePose(s,b,1,true);assert.equal(s.footRight,0);assert.equal(s.footDown,0);
+ b.speed=0;b.steer=-.8;updatePose(s,b,1,true);assert.equal(s.footLeft,1);
+});

@@ -44,3 +44,17 @@ test('longitudinal slope changes speed and banking supports lateral force',()=>{
  for(let i=0;i<100;i++){stepBike(flat,{steer:.7},dt,{surface:'asphalt'});stepBike(bank,{steer:.7},dt,{surface:'asphalt',bank:.08});}
  assert.ok(bank.grip<flat.grip);
 });
+test('low-speed balance uses steering curvature instead of racing lean and transitions smoothly',async()=>{
+ const {steeringBalance}=await import('../src/physics.js');
+ const still=steeringBalance(1,0),walking=steeringBalance(1,2),slow=steeringBalance(1,7),fast=steeringBalance(1,11);
+ assert.equal(still.lean,0);assert.ok(walking.lean>0&&walking.lean<.14);
+ assert.ok(slow.lean>.45&&slow.lean<.85);
+ assert.ok(Math.abs(fast.lean-C.maxLean)<1e-10);
+ for(let v=0;v<20;v+=.05){
+  const a=steeringBalance(.8,v),b=steeringBalance(-.8,v);
+  assert.ok(Math.abs(a.lean+b.lean)<1e-10);
+  assert.ok(Math.abs(a.lean-steeringBalance(.8,v+.05).lean)<.025);
+ }
+ const b=createBike();b.speed=2;run(b,{steer:1},.75);
+ assert.ok(b.lean<.15&&b.lean>0&&b.steeringAngle>.15);
+});

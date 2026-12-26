@@ -30,3 +30,10 @@ test('two-link contact solver preserves lengths, reaches target and clamps impos
  assert.ok(Math.abs(dist(s.joint,s.end)-dist(b,c))<1e-8);
  assert.ok(dist(a,solveLimb(a,b,c,[4,0,0]).end)<1.17);
 });
+test('different source tyre radii produce continuous matching rolling distance',async()=>{
+ const {wheelSpinAngles,tyreSupport}=await import('../src/suspension.js');
+ const d=10,angles=wheelSpinAngles(d/.325);
+ assert.ok(angles[1]>angles[0]);assert.ok(Math.abs(angles[0]*tyreSupport('rear',0)-d)<1e-10);
+ assert.ok(Math.abs(angles[1]*tyreSupport('front',0)-d)<1e-10);
+ assert.deepEqual(wheelSpinAngles(0),[0,0]);
+});

@@ -2,6 +2,7 @@ import { Engine, Scene, CubeTexture, Vector3, Color3, Color4, FreeCamera, Hemisp
 import {dustRate} from './surface-effects.js';
 import {nextResolutionScale} from './performance.js';
 import { createEnvironment } from './environment.js';
+import {kerbGeometry} from './track-layout.js';
 import { roadMaterial,createSky,scannedSurface } from './track-materials.js';
 import { loadRaceModels, mountRaceModels } from './models.js';
 import {chassisContact} from './suspension.js';
@@ -210,7 +211,7 @@ export function createRenderer(canvas){
  function setCourse(course){
   if(activeCourse?.id===course.id)return;
   trackMeshes.forEach(m=>m.dispose());trackMeshes=[];environment?.dispose();activeCourse=course;
-  environment=createEnvironment(scene,course);environment.setShadows(shadows,quality==='quality');environment.setQuality(quality);canvas.dataset.sceneryCount=String(environment.count);landscape(course);
+  canvas.dataset.kerbTriangles='0';environment=createEnvironment(scene,course);environment.setShadows(shadows,quality==='quality');environment.setQuality(quality);canvas.dataset.sceneryCount=String(environment.count);landscape(course);
   const half=course.width/2;
   ribbon(course,-half-5,half+5,-.065,gravel,'gravel shoulder',{surface:'gravel',uv:2.5});
   ribbon(course,-half,half,0,asphalt,'surface',{surface:'asphalt',uv:2.3});
@@ -255,14 +256,20 @@ export function createRenderer(canvas){
     const a=routePoint(route,s,l),b=routePoint(route,s-.7,l-.48),c=routePoint(route,s-.7,l+.48);
     marks.push(marker(a.x,a.z,1.1,.14,white,.032,a.heading),marker(b.x,b.z,.12,1.5,white,.032,b.heading),marker(c.x,c.z,.12,1.5,white,.032,c.heading));
    }
-   if(course.id==='alder'||course.id==='oval'){
-    for(let s=3;s<route.total-3;s+=2.7){
-     const a=routePoint(route,s-3),b=routePoint(route,s+3),k=wrapAngle(b.heading-a.heading);
-     if(Math.abs(k)<.055)continue;
-     const side=k>0?1:-1,p=routePoint(route,s,side*(half+.50));
-     marks.push(marker(p.x,p.z,.8,2.65,Math.floor(s/2.7)%2?red:white,.052,p.heading));
+   const kerbs=kerbGeometry(course);
+   let kerbTriangles=0;
+   for(const [paint,g] of Object.entries(kerbs)){
+    if(!g.indices.length)continue;
+    const normals=[];VertexData.ComputeNormals(g.positions,g.indices,normals);
+    // Match up-facing road normals regardless of the handedness of the strip.
+    if(normals.filter((_,i)=>i%3===1).reduce((a,b)=>a+b,0)<0){
+     for(let i=0;i<g.indices.length;i+=3){[g.indices[i+1],g.indices[i+2]]=[g.indices[i+2],g.indices[i+1]];}
+     VertexData.ComputeNormals(g.positions,g.indices,normals);
     }
+    const v=new VertexData();v.positions=g.positions;v.indices=g.indices;v.normals=normals;v.uvs=g.uvs;
+    const mesh=new Mesh('bevelled '+paint+' kerbs',scene);v.applyToMesh(mesh);mesh.material=paint==='red'?red:white;mesh.material.backFaceCulling=false;mesh.receiveShadows=true;mesh.freezeWorldMatrix();trackMeshes.push(mesh);kerbTriangles+=g.indices.length/3;
    }
+   canvas.dataset.kerbTriangles=String(kerbTriangles);
    for(const material of [red,white,dark]){const group=marks.filter(m=>m.material===material);if(group.length){const merged=Mesh.MergeMeshes(group,true,true,undefined,false,true);trackMeshes=trackMeshes.filter(m=>!group.includes(m));if(merged)trackMeshes.push(merged)}}
   }
   applySurfaceMaterials();
@@ -293,7 +300,7 @@ export function createRenderer(canvas){
  }
  else {canvas.dataset.riderSeparation='0';playerModel?.ridingFrame();playerModel?.pose(poseState.lean,poseState.stance,poseState.look);}
  playerModel?.suspension(contact.offset);
- if(playerModel&&!remount){const error=playerModel.lockContacts(s.steeringAngle,poseState.footDown,road.height);canvas.dataset.footDown=poseState.footDown.toFixed(2);canvas.dataset.contactError=error.toFixed(4);}
+ if(playerModel&&!remount){const error=playerModel.lockContacts(s.steeringAngle,poseState.footLeft,road.height,poseState.footRight);canvas.dataset.footDown=poseState.footDown.toFixed(2);canvas.dataset.footLeft=poseState.footLeft.toFixed(2);canvas.dataset.footRight=poseState.footRight.toFixed(2);canvas.dataset.contactError=error.toFixed(4);}
  canvas.dataset.frontTravel=s.frontTravel.toFixed(4);canvas.dataset.rearTravel=s.rearTravel.toFixed(4);canvas.dataset.chassisPitch=contact.pitch.toFixed(4);
  playerModel?.spin(s.wheelAngle,s.steeringAngle);wheels[0].rotation.x=s.wheelAngle;wheels[1].rotation.x=s.wheelAngle;rider.position.x=Math.sin(s.lean)*.08;
  const forward=new Vector3(Math.sin(s.heading),Math.tan(road.grade),Math.cos(s.heading));

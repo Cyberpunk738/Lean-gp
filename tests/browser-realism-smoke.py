@@ -13,6 +13,12 @@ with sync_playwright() as p:
  page.click('#fullscreen');page.wait_for_function('!document.fullscreenElement',timeout=10000)
  page.select_option('#quality','performance');page.select_option('#layout','straight');page.click('#begin')
  page.wait_for_function('Number(document.querySelector("#scene").dataset.footDown)>.8',timeout=30000)
+ page.keyboard.down('d')
+ page.wait_for_function('Number(document.querySelector("#scene").dataset.footRight)>.8',timeout=30000)
+ page.keyboard.up('d')
+ page.keyboard.down('a')
+ page.wait_for_function('Number(document.querySelector("#scene").dataset.footLeft)>.8',timeout=30000)
+ page.keyboard.up('a')
  page.wait_for_selector('#scene[data-audio="running"][data-flyby="true"]',state='attached',timeout=90000)
  page.click('#audio');assert page.locator('#audio').inner_text()=='SOUND OFF'
  page.click('#audio');assert page.locator('#audio').inner_text()=='SOUND ON'
@@ -21,30 +27,31 @@ with sync_playwright() as p:
  page.keyboard.up('w')
  assert float(page.locator('#scene').get_attribute('data-foot-down'))<.1
  distance=float(page.locator('#scene').get_attribute('data-camera-distance'));assert distance<5,distance
- page.screenshot(path='/tmp/lean-v18-chase.png')
+ page.screenshot(path='/tmp/lean-v19-chase.png')
  page.keyboard.press('c')
  page.wait_for_function('document.querySelector("#scene").dataset.cameraMode==="onboard"',timeout=30000)
  assert float(page.locator('#scene').get_attribute('data-camera-distance'))<2.6
- page.screenshot(path='/tmp/lean-v18-onboard.png')
+ page.screenshot(path='/tmp/lean-v19-onboard.png')
  page.keyboard.press('c');page.keyboard.down('s')
  page.wait_for_function('Number(document.querySelector("#speed").textContent)===0',timeout=90000)
  page.keyboard.up('s')
  page.keyboard.press('Escape');page.select_option('#mode','race');page.select_option('#layout','alder');page.click('#begin')
  page.wait_for_selector('#countdown',state='hidden',timeout=120000)
  assert page.locator('#scene').get_attribute('data-model-opponents')=='7'
+ assert int(page.locator('#scene').get_attribute('data-kerb-triangles'))>100
  for h in [540,640,768]:
   page.set_viewport_size({'width':1366,'height':h})
   box=page.locator('.map').bounding_box();hud=page.locator('.race-hud').bounding_box()
   assert box and box['x']<40 and box['y']>h/2,box
   assert hud['y']+hud['height']<=box['y']+2,(h,hud,box)
- page.set_viewport_size({'width':1366,'height':640});page.screenshot(path='/tmp/lean-v18-race.png')
+ page.set_viewport_size({'width':1366,'height':640});page.screenshot(path='/tmp/lean-v19-race.png')
  page.evaluate("window.crashEvidence={riderSpeed:0,separation:0,dust:0};new MutationObserver(()=>{const d=document.querySelector('#scene').dataset,e=window.crashEvidence;e.riderSpeed=Math.max(e.riderSpeed,Number(d.detachedRiderSpeed)||0);e.separation=Math.max(e.separation,Number(d.riderSeparation)||0);e.dust=Math.max(e.dust,Number(d.dustRate)||0);}).observe(document.querySelector('#scene'),{attributes:true});")
  page.keyboard.down('w')
  page.wait_for_function('Number(document.querySelector("#speed").textContent)>70',timeout=90000)
  page.keyboard.down('a')
  page.wait_for_function('document.querySelector("#scene").dataset.crashed==="true"',timeout=90000)
  page.keyboard.up('a');page.keyboard.up('w')
- page.screenshot(path='/tmp/lean-v18-impact.png')
+ page.screenshot(path='/tmp/lean-v19-impact.png')
  page.wait_for_function('document.querySelector("#scene").dataset.crashed==="false"',timeout=120000)
  evidence=page.evaluate('window.crashEvidence');assert evidence['riderSpeed']>1 and evidence['separation']>.5 and evidence['dust']>0,evidence
  print('Detached-rider and dust evidence:',evidence,flush=True)
@@ -52,5 +59,5 @@ with sync_playwright() as p:
  page.keyboard.down('w');page.wait_for_function('Number(document.querySelector("#speed").textContent)>30',timeout=90000);page.keyboard.up('w')
  page.keyboard.press('Escape');assert page.locator('#resume').is_visible()
  assert not errors,errors
- print('PASS: default Alder, fullscreen, audio decode/mute, 105km/h chase camera, onboard, braking, 8-bike grid, corner map at 3 heights, independent rider slide, dust and recovery, post crash throttle, pause.',flush=True)
+ print('PASS: default Alder, fullscreen, audio decode/mute, 105km/h chase camera, onboard, braking, support-foot switching, bevelled kerbs, 8-bike grid, corner map at 3 heights, independent rider slide, dust and recovery, post crash throttle, pause.',flush=True)
  b.close()

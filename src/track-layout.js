@@ -99,3 +99,31 @@ export function trackScenery(course){
  }
  for(const p of signs){p.y=roadAt(course,p.x,p.z,p.heading).height;if(!p.gantry&&!p.fascia)add('post',p,.07,1.28,.07,.64);}return {boxes,trees,signs};
 }
+
+// Continuous bevelled kerb sections follow the circuit profile instead of
+// floating rectangular blocks. Batched by paint color in the renderer.
+// Visual-only: the existing surface grip and suspension model are unchanged.
+export function kerbGeometry(course){
+ const route=makeRoute(course),result={red:{positions:[],indices:[],uvs:[]},white:{positions:[],indices:[],uvs:[]}};
+ if(!['alder','oval'].includes(course.id))return result;
+ const half=course.width/2,profile=[[.10,.008],[.27,.052],[.77,.052],[.96,.008]];
+ for(let s=3;s<route.total-3;s+=2.7){
+  const bend=wrapAngle(routePoint(route,s+3).heading-routePoint(route,s-3).heading);
+  if(Math.abs(bend)<.055)continue;
+  const side=Math.sign(bend),g=result[Math.floor(s/2.7)%2?'red':'white'],base=g.positions.length/3;
+  // Sample three cross sections to conform to elevation and changing heading.
+  for(let j=0;j<3;j++){
+   const along=s-1.35+j*1.35;
+   for(const [width,height] of profile){
+    const p=routePoint(route,along,side*(half+width)),road=roadAt(course,p.x,p.z);
+    g.positions.push(p.x,road.height+height,p.z);g.uvs.push(width,along/2.7);
+   }
+  }
+  for(let j=0;j<2;j++)for(let k=0;k<3;k++){
+   const a=base+j*4+k,b=a+1,c=a+4,d=c+1;
+   // Babylon's left-handed clockwise winding; mirror on opposite sides.
+   if(side>0)g.indices.push(a,b,c,b,d,c);else g.indices.push(a,c,b,b,c,d);
+  }
+ }
+ return result;
+}

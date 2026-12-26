@@ -30,6 +30,15 @@ export function tyreBudget(longitudinal,lateral,load,mu=1){
  const scale=1/Math.max(1,demand);
  return {longitudinal:longitudinal*scale,lateral:lateral*scale,demand,scale,maxX,maxY};
 }
+// At walking speed, balance lean follows actual steering curvature. Blend
+// continuously into rider-commanded racing lean as countersteering takes over.
+export function steeringBalance(steer,speed){
+ const t=clamp((speed-3)/8,0,1),blend=t*t*(3-2*t);
+ const steering=steer*.43/(1+(speed/5.5)**2);
+ const curvature=Math.tan(steering)/C.wheelbase;
+ const lowLean=Math.atan(speed*speed*curvature/C.gravity);
+ return {blend,steering,curvature,lean:lowLean*(1-blend)+steer*C.maxLean*blend};
+}
 export function normalFront(accel,grade=0){
  return clamp(C.staticFront-(accel+C.gravity*Math.sin(grade))*C.cgHeight/(C.gravity*C.wheelbase*Math.max(.8,Math.cos(grade))),.055,.945);
 }
@@ -76,7 +85,7 @@ export function stepBike(s,input,dt,surface='asphalt'){
  const frontBrake=s.brake*10.0,rearBrake=s.brake*.65+s.rearBrake*3.1;
  const drag=(C.drag*s.speed*s.speed+road.rolling)/mass;
  const hill=C.gravity*Math.sin(grade);
- const speed=Math.max(s.speed,.1),mix=clamp((speed-3)/8,0,1);
+ const speed=Math.max(s.speed,.1),balance=steeringBalance(s.steer,s.speed),mix=balance.blend;
  // The rider moves inward before the chassis: combined CG shifts ~5 cm at full
  // hang-off, reducing the chassis lean needed for the same cornering force.
  const hangTarget=s.steer*clamp((s.speed-7)/18,0,1);
@@ -86,13 +95,13 @@ export function stepBike(s,input,dt,surface='asphalt'){
  // contact geometry. The rider can counter it by maintaining turn input.
  const standTarget=Math.sign(s.lean)*Math.min(.13,Math.abs(s.lean)*.16)*s.brake*mix;
  s.brakeStandUp=damp(s.brakeStandUp,standTarget,8,dt);
- const leanTarget=s.steer*C.maxLean*clamp(s.speed/7,0,1)-bodyAngle-s.brakeStandUp;
+ const leanTarget=balance.lean-bodyAngle-s.brakeStandUp;
  const omega=8.5*(.86+.14*clamp(s.speed/20,0,1));
  s.leanRate+=(omega*omega*(leanTarget-s.lean)-2*omega*s.leanRate)*dt;
  s.leanRate=clamp(s.leanRate,-2.6,2.6);
  s.lean=clamp(s.lean+s.leanRate*dt,-C.maxLean,C.maxLean);
  s.effectiveLean=clamp(s.lean+bodyAngle,-C.maxLean,C.maxLean);
- const lowCurv=Math.tan(s.steer*.43)/C.wheelbase,highCurv=C.gravity*Math.tan(s.effectiveLean)/(speed*speed);
+ const lowCurv=balance.curvature,highCurv=C.gravity*Math.tan(s.effectiveLean)/(speed*speed);
  const requestedLat=speed*speed*(lowCurv*(1-mix)+highCurv*mix);
  // Positive banking supports a right-hand turn. Gravity component reduces tyre-side force.
  const bankSupport=C.gravity*Math.sin(bank)*mix;
@@ -127,7 +136,7 @@ export function stepBike(s,input,dt,surface='asphalt'){
  // Countersteer transient precedes a change in lean; steering approaches kinematic angle thereafter.
  const wheelSteer=Math.atan(C.wheelbase*s.latAccel/Math.max(s.speed*s.speed,1));
  const counter=-s.leanRate*.023*mix;
- const targetSteer=(1-mix)*s.steer*.43+mix*wheelSteer+counter;
+ const targetSteer=(1-mix)*balance.steering+mix*wheelSteer+counter;
  s.steeringAngle=damp(s.steeringAngle,clamp(targetSteer,-.43,.43),14,dt);
  s.accel=actual;s.speed=Math.max(0,s.speed+s.accel*dt);
  if(s.speed===0)s.accel=0;
