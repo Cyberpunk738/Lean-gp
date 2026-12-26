@@ -18,7 +18,7 @@ const SURFACE={asphalt:{mu:1,rolling:25},runoff:{mu:.82,rolling:40},gravel:{mu:.
 export function createBike(spawn={x:0,z:0,heading:0}){
  return {...spawn,speed:0,lean:0,leanRate:0,steeringAngle:0,steer:0,hangOff:0,effectiveLean:0,tyreLat:0,frontSlipAngle:0,rearSlipAngle:0,brakeStandUp:0,throttle:0,brake:0,rearBrake:0,gear:1,rpm:C.idle,
  shiftCooldown:0,accel:0,latAccel:0,grip:0,slip:0,frontLoad:C.staticFront,frontGrip:0,rearGrip:0,frontTravel:.035,rearTravel:.035,frontTravelVelocity:0,rearTravelVelocity:0,verticalG:1,frontTemp:WARMER_TEMP,rearTemp:WARMER_TEMP,frontWear:0,rearWear:0,fuel:FUEL_CAPACITY,
- tc:0,abs:0,lossRisk:0,crashed:false,crashKind:'low-side',crashSpeed:0,crashSide:1,crashYaw:0,crashYawRate:0,rearSlide:0,priorRearDemand:0,slideTime:0,remount:0,riderSlide:null,recoveryRise:0,grade:0,bank:0,roadHeight:0,surface:'asphalt',distance:0,elapsed:0,wheelAngle:0};
+ tc:0,abs:0,lossRisk:0,crashed:false,crashKind:'low-side',crashSpeed:0,crashSide:1,crashYaw:0,crashYawRate:0,rearSlide:0,priorRearDemand:0,slideTime:0,remount:0,riderSlide:null,recoveryRise:0,recoveryRequestTime:null,grade:0,bank:0,roadHeight:0,surface:'asphalt',distance:0,elapsed:0,wheelAngle:0};
 }
 export function tyreBudget(longitudinal,lateral,load,mu=1){
  // Forces are expressed as equivalent accelerations on the combined bike/rider mass.

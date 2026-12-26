@@ -62,7 +62,7 @@ export function recoverBike(course,bike,traffic=[]){
  Object.assign(bike,createBike(p),saved,{roadHeight:road.height,grade:road.grade,bank:road.bank,surface:road.surface});
  return true;
 }
-export const RECOVERY_DELAY=2;
+export const RECOVERY_DELAY=.25;
 export function recoveryClock(bike,elapsed,dt){
  return bike.crashed&&bike.speed<.5&&riderSlideSpeed(bike)<.5?Math.min(RECOVERY_DELAY,elapsed+dt):0;
 }

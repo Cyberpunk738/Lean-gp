@@ -16,7 +16,7 @@ export function updateRearSlide(b,rear,front,dt){
 export function beginCrash(b,kind='low-side',side=Math.sign(b.lean)||1){
  if(b.crashed)return false;
  b.crashed=true;b.crashKind=kind;b.crashSide=side>=0?1:-1;b.crashSpeed=b.speed;
- b.slideTime=0;b.remount=0;b.riderSlide=startRiderSlide(b);b.recoveryRise=0;b.crashYaw=0;b.crashYawRate=b.crashSide*(kind==='high-side'?1.7:kind==='impact'?1.1:.7);
+ b.slideTime=0;b.remount=0;b.riderSlide=startRiderSlide(b);b.recoveryRise=0;b.recoveryRequestTime=null;b.crashYaw=0;b.crashYawRate=b.crashSide*(kind==='high-side'?1.7:kind==='impact'?1.1:.7);
  return true;
 }
 export function updateCrashYaw(b,dt){
@@ -64,7 +64,7 @@ export function riderOffset(b){
 }
 export function recoveryRiseDuration(b){
  const p=riderOffset(b);
- return p?clamp(.65+Math.max(0,Math.hypot(p[0]-(b.crashSide||1),p[1]+.34)-.5)/2.4,.65,12):.65;
+ return p?clamp(.38+Math.max(0,Math.hypot(p[0]-(b.crashSide||1),p[1]+.34)-.5)/12,.38,.9):.38;
 }
 export function detachedRiderFrame(b,fallen){
  const frame=fallFrame(b,fallen),p=riderOffset(b);

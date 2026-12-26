@@ -137,3 +137,9 @@ The same script also measures an eight-rider 35-second deterministic race simula
 - A reach-limited left-foot support pose blends in at low speed and retracts once underway, using the existing contact solver. This is procedural animation, not a balance controller.
 - Off-road rear-wheel dust is speed/surface dependent and capped by the graphics preset. Original trackside marshal shelters add detail outside the barrier. Existing licensed models and sounds remain unchanged.
 - New deterministic regressions cover rider separation and stopping, guardrail containment, recovery approach, foot support and dust emission. These are simcade approximations, not ragdoll dynamics or a physically simulated walk/lift. No new game modes.
+
+## v0.18.1: faster crash recovery
+- Automatic player recovery begins after the rider and motorcycle settle (0.25 seconds, down from 2). The visible slide is progressively damped after the initial fall, with a three-second simulation-time cap; the rise/approach is bounded at 0.38–0.9 seconds and the remaining animation plays at twice its previous rate.
+- Press R or click Recover at any point during a crash to request a quicker slide stop and faster remount. All four existing recovery phases remain; no new racing modes.
+- The controller is deliberately a simcade recovery assist, not measured impact physics. The approach is a compressed pose blend, not a physically accurate walk. Rejoining still waits for a safe asphalt slot and preserves fuel, tyre condition, odometer and race penalty rules.
+- Deterministic tests exercise all three crash types, both sides, speeds from 3 to 85 m/s, quick recovery requests, safe Alder re-entry, and completed recovery waiting for a clear slot. In uninterrupted simulation, these scenarios finish automatically within six seconds (excluding occupied rejoin).
